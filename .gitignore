@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+node_modules/
+# your own data never goes into the repository
+data/
+logs/
+*.duckdb
+*.duckdb.wal

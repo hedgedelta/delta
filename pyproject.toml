@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=70", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hedgedelta"
+version = "0.1.0"
+description = "delta: Indian market data from NSE and BSE in one terminal, with HedgeDelta Research. Your data stays on your computer."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "HedgeDelta" }]
+keywords = ["nse", "bse", "india", "stock market", "terminal", "duckdb", "research"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Environment :: Console",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Topic :: Office/Business :: Financial :: Investment",
+]
+dependencies = [
+  "nse>=5.2.1",
+  "bse>=3.3.4",
+  "pandas>=2.0",
+  "pyarrow>=14",
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "scikit-learn>=1.4",
+  "requests>=2.31",
+  "feedparser>=6.0",
+  "tqdm>=4.66",
+  "duckdb>=1.1",
+  "rich>=14",
+  "openpyxl>=3.1",
+  "yfinance>=0.2.40",
+  "pypdf>=4",
+  "psycopg[binary]>=3.2",
+  "prompt_toolkit>=3.0",
+  "pyreadline3>=3.5; platform_system == 'Windows'",
+]
+
+[project.optional-dependencies]
+weather = ["torch>=2.2"]
+test = ["pytest>=8"]
+
+[project.scripts]
+delta = "hedgedelta._entry:delta"
+delta-admin = "hedgedelta._entry:admin"
+hedgedelta = "hedgedelta._entry:delta"
+
+[project.urls]
+Homepage = "https://hedgedelta.io"
+Source = "https://github.com/hedgedelta/delta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.html", "*.sql", "*.c", "*.cpp", "*.rs", "*.txt", "*.json", "*.js", "*.jsx", "*.mjs", "*.css", "*.webp", "*.woff2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

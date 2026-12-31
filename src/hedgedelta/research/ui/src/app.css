@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@font-face { font-family: Archivo; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono.woff2) format("woff2"); }
+
+/* Nik, 30 Dec 2026: a soft night-blue planner look (deep indigo, glass cards, a serif for the big titles, pastel cards), not a terminal. `copper` is the name of the accent, now periwinkle. */
+@theme {
+  --font-sans: Archivo, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --color-bg: #0b1026;
+  --color-well: #0a0f24;
+  --color-panel: #151c3d;
+  --color-raise: #1f2852;
+  --color-edge: #2b3566;
+  --color-rim: #3a4680;
+  --color-ink: #f4f5ff;
+  --color-ink2: #d3d7f2;
+  --color-ink3: #9fa6cf;
+  --color-copper: #a9b8ff;
+  --color-warn: #ffd08a;
+  --color-up: #5be3a0;
+  --color-down: #ff7a86;
+  --color-peach: #ffb38a;
+  --color-butter: #ffe08a;
+  --color-mint: #8fe8b8;
+  --color-sky: #8ccaff;
+  --color-lilac: #c6a8ff;
+  --color-rose: #ff9fbd;
+}
+
+@layer base {
+  html, body, #app { height: 100%; margin: 0; overflow: hidden; background: radial-gradient(70% 60% at 15% 0%, #2a3a8c55, transparent 70%), radial-gradient(60% 60% at 100% 100%, #5b3a9c40, transparent 70%), linear-gradient(160deg, #0d1433, #0a0e22 60%, #120f2e); background-attachment: fixed; color: var(--color-ink); font: 14px/1.5 var(--font-sans); color-scheme: dark; }
+  h1, h2 { letter-spacing: -.025em; word-spacing: .03em; text-wrap: balance; }
+  h2 { font-weight: 500; line-height: 1.12; }
+  h3 { letter-spacing: -.01em; }
+  button, select { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--color-copper); outline-offset: 2px; }
+  ::selection { background: #a9b8ff55; }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-rim) transparent; }
+}
+
+@utility glass { background: #182050d9; backdrop-filter: blur(18px) saturate(140%); border: 1px solid #ffffff1f; border-radius: 18px; box-shadow: 0 30px 60px -30px #000a, inset 0 1px 0 #ffffff1a; }
+/* no blur behind cards: they sit on a smooth gradient, where a blur looks the same but costs every frame of a scroll */
+@utility card { background: linear-gradient(180deg, #ffffff12, #ffffff08); border: 1px solid #ffffff1a; border-radius: 22px; box-shadow: 0 24px 48px -28px #000c, inset 0 1px 0 #ffffff1f; }
+@utility display { font-family: var(--font-display); font-weight: 400; letter-spacing: -.01em; }
+@utility btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; border: 1px solid #ffffff22; background: #ffffff10; transition: background .25s, border-color .25s, color .25s, transform .1s; &:hover { border-color: var(--color-ink3); } &:active { transform: scale(.98); } }
+@utility main-btn { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-bg); font-weight: 600; &:hover { background: var(--color-copper); border-color: var(--color-copper); } }
+@utility tab { position: relative; padding: 7px 0; margin-right: 18px; font-size: 13px; white-space: nowrap; color: var(--color-ink3); transition: color .25s; &:hover { color: var(--color-ink); } }
+@utility tab-on { color: var(--color-copper); font-weight: 600; &:hover { color: var(--color-copper); } }
+@utility tab-line { position: absolute; inset-inline: 0; bottom: 0; height: 2px; background: var(--color-copper); }
+@utility field { width: 100%; border-radius: 9px; background: #ffffff0d; padding: 7px 14px; outline: none; border: 1px solid #ffffff22; border-radius: 999px; transition: border-color .25s; &:focus { border-color: var(--color-copper); } }
+@utility chart { margin-top: 12px; border: 1px solid #ffffff1a; border-radius: 18px; background: #0a0f2499; padding: 12px; }
+@utility name { text-align: left; overflow-wrap: anywhere; transition: color .25s; &:hover { color: var(--color-copper); } }
+@utility dim { color: var(--color-ink3); font-size: 12px; }
+
+/* The tape of the desk runs on by itself, and stands still for whoever asks for less motion or points at it. */
+@keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@utility tape { animation: tape 60s linear infinite; &:hover { animation-play-state: paused; } }
+
+@media (prefers-reduced-motion: reduce) { .tape { animation: none; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
