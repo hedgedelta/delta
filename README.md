@@ -1,14 +1,69 @@
-# delta by HedgeDelta
+<p align="center">
+  <img src="https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/logo.png" alt="HedgeDelta" width="96">
+</p>
 
-**Entire India in one terminal.** delta downloads Indian market data from the public NSE and BSE websites onto your own computer,
-keeps it in one DuckDB database, and lets you look at it from a menu: prices, deals, filings, results, shareholding, dividends,
-futures and options, investors, institutions, news, IPOs, sectors, portfolios, and HedgeDelta Research (a page with papers,
-a predictor you can retrain, a Lab for your own models, and what-if tools for your portfolios).
+<h1 align="center">delta by HedgeDelta</h1>
+
+<p align="center"><b>Entire India in one terminal.</b><br>
+Indian market data from NSE and BSE, on your own computer, in one menu.</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/hedgedelta/"><img alt="pip install hedgedelta" src="https://img.shields.io/badge/pip%20install-hedgedelta-c8875a"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
+  <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-555">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2e7d32">
+</p>
+
+delta downloads Indian market data from the public NSE and BSE websites onto your own computer, keeps it in one DuckDB database,
+and lets you look at it from a menu or with SQL. HedgeDelta Research, its companion page in the browser, ties companies,
+people, news and papers together and lets you test and retrain its predictor.
 
 Everything stays on your computer. delta has no server of its own and sends nothing about you anywhere.
 
 > For research and study. Not investment advice. The exchanges allow you to use their data yourself, not to pass it on:
 > what you download is yours to use, not to republish.
+
+![The delta menu](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/terminal-menu.svg)
+
+![HedgeDelta Research: a company, its links on the globe, and its price](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-company.jpg)
+
+<sub>Screenshots of the real program on made-up companies.</sub>
+
+## What it does
+
+**Market data**
+* Daily prices of every NSE and BSE share since 2015, adjusted for splits and bonuses, and live prices while the market is open
+* Block and bulk deals, futures and options, dividends, splits and bonuses, upcoming IPOs and FPOs with SEBI's offer documents
+* Results, financial statements (XBRL), shareholding, insiders, pledges and credit ratings, and every corporate filing with its text
+
+**People and money**
+* Investors: what a person or fund holds, each trade, and how their portfolio moved day by day
+* Institutions: FII and DII flows, mutual fund holdings and their changes
+* Sectors and the companies in each
+
+**Your portfolios**
+* Build a portfolio with the date and price of each purchase; profit and loss by second, minute, hour, day, week, month and year
+* Dividends counted in the return
+* What if: take out the weakest shares and try others, saved as a new portfolio
+* Suggest: a portfolio on the efficient frontier for your risk, as diverse as it can be
+
+**HedgeDelta Research** (number 31, opens in your browser)
+* A globe of companies, directors, investors, projects and news, and how they connect
+* Papers from arXiv, Crossref and Quantocracy, the ideas they test, and how each idea did on Indian shares
+* A predictor that retrains itself as new papers and prices arrive
+* The Lab: the whole predictor's code, in Python, C, C++ and Rust, to change, train and backtest on your own data
+* Ask me anything, answered from the database (with a local [Ollama](https://ollama.com) model if you have one)
+
+![The Lab: the whole predictor, yours to change](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-lab.jpg)
+
+**Practice, with pretend money only**
+* An options desk: chains, strategy builder, backtests and paper trading
+* An HFT terminal that replays and simulates strategies on live or past prices
+
+**Also**
+* News from publishers' feeds, matched to companies, live
+* Infrastructure projects (number 28), transport and supply routes, weather
+* Your own SQL on every table, and any list saved to CSV or Excel
 
 ## Install
 
