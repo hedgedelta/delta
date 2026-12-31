@@ -160,7 +160,7 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"     # on Windows: .ve
 
 ## Contributors
 
-- [Sagnik Sarkar](https://github.com/iKnott) (@iKnott): author and maintainer
+- [@iKnott](https://github.com/iKnott): author and maintainer
 
 ## Licence
 
