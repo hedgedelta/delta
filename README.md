@@ -158,6 +158,10 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"     # on Windows: .ve
 .venv/bin/pytest
 ```
 
+## Contributors
+
+- [Sagnik Sarkar](https://github.com/iKnott) (@iKnott): author and maintainer
+
 ## Licence
 
 The code is under the MIT licence (see LICENSE). The data it downloads is not: it belongs to NSE, BSE and the other sources, under their terms.
