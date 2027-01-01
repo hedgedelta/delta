@@ -28,10 +28,10 @@ def own_history(on: bool) -> None:
         readline.set_auto_history(on)
 
 
-def open_tab(line: str = "", said: str = "") -> None:
+def open_tab(line: str = "", said: str = "", title: str | None = None) -> None:
     """A new tab at the same company, with this line typed in it."""
     try:
-        tabs.new(line, (State.ticker, State.name) if State.ticker else None, State.papers)
+        tabs.new(line, (State.ticker, State.name) if State.ticker else None, State.papers, title)
         if said:
             out.print(Text(said, "green"))
     except (Stop, OSError) as e:
@@ -98,6 +98,39 @@ class State:
     client: str | None = None  # whose totals are open: the number in the list of clients, or what was searched
     menu_last = False  # the menu is the last thing on the screen: a new window size draws it again
     chose = False  # a numbered entry asked to choose from its own list: when what was chosen has nothing, that list comes back
+    child = False  # this window is a tab opened from the first menu: what is typed runs here
+
+
+def own_tab() -> bool:
+    """A screen that opens in a tab of its own does so from the first window; in a tab the first window opened, it runs there."""
+    return system.WINDOWS and not State.child
+
+
+# what stays in the first window when typed at its menu; everything else opens in a tab of its own (Nik, 1 Jan 2027)
+STAY = {"b", "back", "..", "/", "clear", "cls", "sql", "sql mode", "sort", "m", "menu", "h", "help", "?"}
+
+
+def tab_title(line: str) -> str:
+    """The name of a tab, in capitals: the menu's name for a number or a name, with what follows it; else what was typed."""
+    here = place()
+    first, _, rest = line.strip().partition(" ")
+    if first.isdigit() and int(first) in here:
+        name = here[int(first)][1]
+    elif re.fullmatch(r"\d+(\s*,\s*\d+)+", line.strip()):  # 1,4,5
+        name, rest = " + ".join(here[int(x)][1] for x in re.findall(r"\d+", line) if int(x) in here) or line, ""
+    else:
+        s = " ".join(line.lower().split())
+        name = next((nm for cmd, nm, *_ in here.values() if nm.lower() == s), None)
+        if name:
+            rest = ""
+        else:
+            for n, (cmd, nm, *_) in here.items():
+                if cmd == s.split(" ")[0]:
+                    name, rest = nm, line.strip().split(None, 1)[1] if " " in line.strip() else ""
+                    break
+        name = name or line
+        rest = "" if name == line else rest
+    return " ".join(f"{name} {rest}".upper().split())[:40]
 
 
 def trail() -> str:
@@ -523,7 +556,7 @@ def m_weather(learn: bool = False):
     """A place, then the weather in a tab of its own; in this window where there are no tabs. `learn`: with the ML and DL forecast."""
     place = ask("Town, state or country (for example: pune, india)")
     line = f"weather {place}" + (" --learn" if learn else "")
-    if system.WINDOWS:
+    if own_tab():
         open_tab(line, said=f"The weather of {place} opens in a tab of its own.")
         return None
     return line.split()
@@ -711,7 +744,7 @@ def rows_(s: str) -> None:
 
 def upcoming(text: str = "") -> list[str] | None:
     """Number 33: the issues to come, in a tab of its own; in this window where there are no tabs. `text`: one company in detail."""
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"upcoming {text or 'all'}", said="Upcoming opens in a tab of its own.")  # with words, so that tab shows it there
         return None
     return ["upcoming", *text.split()]
@@ -719,7 +752,7 @@ def upcoming(text: str = "") -> list[str] | None:
 
 def sectors(text: str = "") -> list[str] | None:
     """Number 37: the market by sector, in a tab of its own; in this window where there are no tabs."""
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"sectors {text or 'list'}", said="Sectors opens in a tab of its own.")  # with a word, or that tab would open another
         return None
     return ["sectors", *text.split()]
@@ -734,7 +767,7 @@ def hft(text: str = "") -> list[str] | None:
         except Exception:
             text = ""
     text = text or State.ticker or "RELIANCE"  # always a word, or the tab would open another
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"hft {text}".strip(), said="The HFT terminal opens in a tab of its own.")
         return None
     return ["hft", *text.split()]
@@ -745,7 +778,7 @@ def market_tab(text: str = "") -> list[str] | None:
     text = text or State.ticker or ask("Share or index (TCS, nifty 50, bank nifty, nifty it, sensex)")
     if not text:
         return None
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"candles {text}".strip(), said="The live market opens in a tab of its own.")
         return None
     return ["candles", *text.split()]
@@ -774,7 +807,7 @@ def m_indices(t=None) -> list[str] | None:
 
 def blockages(text: str = "") -> list[str] | None:
     """Blockage routes, in a tab of its own; in this window where there are no tabs."""
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"blockages {text}".strip(), said="Blockage routes opens in a tab of its own.")
         return None
     return ["blockages", *text.split()]
@@ -782,7 +815,7 @@ def blockages(text: str = "") -> list[str] | None:
 
 def optdesk(text: str = "") -> list[str] | None:
     """The options desk, in a tab of its own; in this window where there are no tabs."""
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"optdesk {text}".strip(), said="The options desk opens in a tab of its own.")
         return None
     return ["optdesk", *text.split()]
@@ -808,7 +841,7 @@ def m_portfolio(t=None):
 
 def institutions(text: str = "") -> list[str] | None:
     """Number 34: FII and DII, and the mutual funds, in a tab of its own; in this window where there are no tabs."""
-    if system.WINDOWS:
+    if own_tab():
         open_tab(f"institutions {text or 'all'}", said="Institutions opens in a tab of its own.")
         return None
     return ["institutions", *text.split()]
@@ -818,7 +851,7 @@ def transport(text: str = "") -> list[str] | None:
     """Ports, flights and roads in a tab of their own; in this window where there are no tabs."""
     from . import transport as t
 
-    if not t.tab(text):
+    if State.child or not t.tab(text):  # in a tab the first window opened, it runs right there
         return ["transport", *text.split()]
     out.print(Text("Transport is open in its own tab.", "green"))
     return None
@@ -911,6 +944,8 @@ MENU = {
         (77, "blockages", "Blockage routes", lambda t=None: blockages(), BOTH, False),
         (78, "weather", "Weather", lambda t=None: m_weather(), BOTH, False),
         (79, "optdesk", "Options desk", lambda t=None: optdesk(), BOTH, False),
+        (80, "ships", "Live ships and sea lanes", lambda t=None: ["ships"], BOTH, False),
+        (81, "projects", "Infrastructure projects", lambda t=None: ["projects"], BOTH, False),
         (75, "ws", "Workspaces", lambda t=None: ["ws", *(["research", t] if t else [])], BOTH, True),
         # every kind of investment, the usual list, each where delta has it
         (62, "stocks", "Stocks", lambda t=None: sectors(), BOTH, False),
@@ -961,8 +996,8 @@ TRADING = [("Execution (OMS / EMS)", (39, 40, 41, 42)), ("Strategy & Backtest", 
 MERGED = frozenset({74, 29, 30, 21, 8, 27, 24, 62, 64, 65})
 # Market data split in three (Nik, 1 Jan 2027), and Transport moved to News and events as the satellite view of ports and routes
 GROUPS = [("Companies", (1, 2, 3, 37, 15, 16)), ("Investors", (25, 34, 35, 36)), ("Prices and trading", (22, 76, 4, 5, 38)), ("Derivatives and rates", (11, 12, 79, 44)),
-          ("Listings and actions", (33, 10, 43)), ("Filings and results", (26, 9, 6, 23)), ("Research", (31, 75)), ("Infrastructure", (28,)), ("News and events", (7, 32, 77, 78)), ("Tables and files", (13, 14, 17)), ("Download and updates", (1, 18, 19, 20))]  # in this order the columns come out of about one height
-SAYS = {32: "satellite photos, ships", 76: "charts, P/E history", 77: "sea, roads, borders", 78: "5 years back, ahead", 79: "chain, Greeks, odds", 31: "who is tied to whom", 28: "projects, contractors", 30: "with the stock price", 29: "by date, newest first", 26: "quarters, statements", 27: "a line or two each", 2: "ticker or name", 3: "size, P/E, range", 4: "day by day", 5: "block and bulk", 6: "by section, in short", 7: "headlines, live feed", 8: "quarters, years", 9: "who owns it", 10: "with dates", 11: "latest day", 12: "latest day",
+          ("Listings and actions", (33, 10, 43)), ("Filings and results", (26, 9, 6, 23)), ("Research", (31, 75)), ("Infrastructure", (28,)), ("News and events", (7, 80, 32, 81, 77, 78)), ("Tables and files", (13, 14, 17)), ("Download and updates", (1, 18, 19, 20))]  # in this order the columns come out of about one height
+SAYS = {32: "satellite photos, ships", 80: "tankers, cargo, live AIS", 81: "govt and private, by stage", 76: "charts, P/E history", 77: "sea, roads, borders", 78: "5 years back, ahead", 79: "chain, Greeks, odds", 31: "who is tied to whom", 28: "projects, contractors", 30: "with the stock price", 29: "by date, newest first", 26: "quarters, statements", 27: "a line or two each", 2: "ticker or name", 3: "size, P/E, range", 4: "day by day", 5: "block and bulk", 6: "by section, in short", 7: "headlines, live feed", 8: "quarters, years", 9: "who owns it", 10: "with dates", 11: "latest day", 12: "latest day",
         13: "show or save", 14: "in your folder", 15: "to your list", 16: "from your list", 17: "your own query", 18: "start, stop, log, now", 19: "on, off, now", 20: "load new files", 21: "live feed, table", 22: "candles, price now", 23: "pledges, holders, votes", 24: "what, how far, ===", 25: "totals, trades, days"}  # shown when all fit
 EQUITY = ("Companies", "Investors", "Prices and trading", "Derivatives and rates", "Listings and actions", "Filings and results")  # the four boxes of the main menu
 RESEARCH = ("Research", "Infrastructure", "News and events")
@@ -1748,6 +1783,7 @@ def session(first: dict | None = None) -> bool:
     State.ticker, State.last, State.answers, State.papers, State.client, State.investor = None, None, {}, False, None, None
     out.print()
     instead = ""  # a command typed at another question
+    State.child = bool(first)
     if first:
         if first.get("company"):
             enter(*first["company"])
@@ -1809,6 +1845,11 @@ def session(first: dict | None = None) -> bool:
             continue
         if m := re.fullmatch(r"(?:t|tab)(?:\s+(.+))?", line, re.I):
             open_tab(m[1] or "", "Opened in a new tab." if m[1] else "Opened a new tab. Type t and a number, command or company to open just that, for example t 5 or t INFY.")
+            continue
+        if (system.WINDOWS and not State.child and State.ticker is None and not State.papers and not State.client and not State.investor
+                and low not in STAY and not low.startswith("sort ") and not re.match(r"(select|with|from)\b", low)):
+            name = tab_title(line)  # at the first menu: each thing asked opens in a tab of its own, named in capitals
+            open_tab(line, f"{name} opens in a new tab.", name)
             continue
         if State.client and low in ("b", "back", ".."):
             line = low = "c"  # from one client back to the list of them

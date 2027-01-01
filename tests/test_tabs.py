@@ -203,7 +203,7 @@ def test_a_screen_in_its_own_tab_does_not_open_another(monkeypatch):
     monkeypatch.setattr(auth, "role", "root")
     monkeypatch.setattr(auth, "allowed", lambda cmd: True)
     given = []
-    monkeypatch.setattr(shell, "open_tab", lambda line="", said="": given.append(line))
+    monkeypatch.setattr(shell, "open_tab", lambda line="", said="", title=None: given.append(line))
     for opens in (shell.sectors, shell.upcoming, shell.institutions, shell.blockages, shell.optdesk):
         given.clear()
         assert opens() is None and len(given) == 1

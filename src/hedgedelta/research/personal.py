@@ -53,15 +53,17 @@ def _spans(line: list) -> dict:
             "from": str(pts[0][0]), "to": str(last_day), "ytd_label": "YTD" if ytd.year == last_day.year else str(ytd.year)}
 
 
-def overview(root: Path, user: str | None) -> dict:
+def overview(root: Path, user: str | None, only: str = "") -> dict:
+    """`only`: one portfolio by name; left out, all of them as one."""
     if not user:
         return {"user": None, "portfolios": []}
-    key = user
+    key = f"{user}|{only}"
     with _lock:
         k = _kept.get(key)
         if k and time.time() - k[0] < 60:
             return k[1]
-    names = [p["name"] for p in folio.mine(root, user)]
+    every = [p["name"] for p in folio.mine(root, user)]
+    names = [n for n in every if n == only] if only in every else every
     heat = {s["t"]: s for s in optimise.heat(root)["shares"]}
     ports, making = [], []
     for n in names:
@@ -113,7 +115,7 @@ def overview(root: Path, user: str | None) -> dict:
         sectors[m["sector"] or "Other"] = sectors.get(m["sector"] or "Other", 0) + m["worth"]
     cash = sum(p["cash"] for p in ports)
     cost = sum(m["cost"] for m in merged.values())
-    out = {"user": user, "making": making, "portfolios": ports, "holdings": sorted(merged.values(), key=lambda m: -m["worth"]),
+    out = {"user": user, "every": every, "only": only if only in every else "", "making": making, "portfolios": ports, "holdings": sorted(merged.values(), key=lambda m: -m["worth"]),
            "sectors": sorted(([k, v / total] for k, v in sectors.items()), key=lambda kv: -kv[1]) if total else [],
            "total": {"worth": total, "cash": cash, "invested": sum(p["amount"] or 0 for p in ports), "cost": cost, "unrealised": sum(m["worth"] for m in merged.values()) - cost,
                      "today": sum(p["today"] for p in ports), "dividends": sum(p["dividends"] or 0 for p in ports), "holdings": len(merged), "sectors": len(sectors)},
@@ -133,4 +135,5 @@ def overview(root: Path, user: str | None) -> dict:
 
 def forget(user: str | None) -> None:
     with _lock:
-        _kept.pop(user, None)
+        for k in [k for k in _kept if k.split("|")[0] == str(user)]:
+            _kept.pop(k, None)

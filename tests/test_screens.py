@@ -453,7 +453,7 @@ def test_several_numbers_in_a_pick_list(monkeypatch):
     assert shell.numbers("1,2,4", 5) == [1, 2, 4] and shell.numbers("1-3", 5) == [1, 2, 3] and shell.numbers("2, 5 1", 5) == [2, 5, 1]
     assert shell.numbers("1,9", 5) is None and shell.numbers("tata", 5) is None and shell.numbers("2,2", 5) == [2]
     tabs = []
-    monkeypatch.setattr(shell, "open_tab", lambda line="", said="": tabs.append(line))
+    monkeypatch.setattr(shell, "open_tab", lambda line="", said="", title=None: tabs.append(line))
     monkeypatch.setattr(shell, "open_it", lambda t, n, adding=False: t)
     monkeypatch.setattr(shell, "ask", lambda q, *a, check=None, **k: (check("1,2,4"), "1,2,4")[1])
     monkeypatch.setattr(shell.columns, "menu", lambda parts: [])

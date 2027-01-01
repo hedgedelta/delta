@@ -6,7 +6,7 @@
 // drawn the first time it is opened and then kept, so moving between them is instant.
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowDownRight, ArrowUpRight, Search } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronDown, Search } from "lucide-react";
 import { Wait, day, get } from "./bits.jsx";
 import { Curve, Ideas, Machine, Pnl } from "./desk.jsx";
 import { Folio } from "./folio.jsx";
@@ -20,8 +20,10 @@ const MIX = ["#6f8cff", "#3fb68b", "#f0a23b", "#8b6cf0", "#e0605a", "#4fb0e0", "
 const SPAN = { "1W": "1 week", "1M": "1 month", "3M": "3 months", "6M": "6 months", YTD: "This year", "1Y": "1 year" };
 
 // asked for when the page opens, so the tab is there at once
+// the portfolio chosen at P: (Nik, 1 Jan 2027: "in P:All there should be Portfolio Selection dropdown"); "" is all of them
 let first = null;
-const load = () => (first = get("folio/overview").catch(e => ({ wrong: e.message })));
+const chosen = () => localStorage.getItem("personalPick") || "";
+const load = (name = chosen()) => (first = get("folio/overview", name ? { name } : {}).catch(e => ({ wrong: e.message })));
 load();
 
 function Kpi({ k, v, sub, cls = "" }) {
@@ -75,9 +77,9 @@ function Spark({ line, w = 110, h = 26 }) {
 
 function Overview({ o }) {
   const t = o.total, ports = o.portfolios;
-  const rows = [{ name: "All your portfolios", spans: Object.fromEntries(Object.entries(o.spans || {}).map(([k, v]) => [k, v?.mine])), color: BLUE },
+  const rows = [{ name: o.only || "All your portfolios", spans: Object.fromEntries(Object.entries(o.spans || {}).map(([k, v]) => [k, v?.mine])), color: BLUE },
     { name: "Sensex", spans: Object.fromEntries(Object.entries(o.spans || {}).map(([k, v]) => [k, v?.sensex])), color: GREY }];
-  const table = [...rows.slice(0, 1), ...ports.map(p => ({ name: p.name, spans: Object.fromEntries(Object.entries(p.spans || {}).map(([k, v]) => [k, v?.mine])) })), rows[1]];
+  const table = [...rows.slice(0, 1), ...(o.only ? [] : ports).map(p => ({ name: p.name, spans: Object.fromEntries(Object.entries(p.spans || {}).map(([k, v]) => [k, v?.mine])) })), rows[1]];
   const mix = useMemo(() => { const top = o.holdings.slice(0, 11).map(h => [h.ticker, h.worth]), rest = o.holdings.slice(11).reduce((a, h) => a + h.worth, 0); return rest > 0 ? [...top, ["Others", rest]] : top; }, [o]);
   const most = Math.max(...o.sectors.map(s => s[1]), .01), movers = [...o.holdings].filter(h => h.today != null).sort((a, b) => b.today - a.today);
   return <div className="space-y-10">
@@ -101,7 +103,7 @@ function Overview({ o }) {
     <section className="grid gap-10 border-t border-white/10 pt-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
       <div><h3 className="text-[22px] font-semibold tracking-tight">The downside, one year</h3><p className="mt-2 max-w-md text-[14px] text-ink2">{o.fall != null && o.fall_sensex != null ? (Math.abs(o.fall) < Math.abs(o.fall_sensex) ? `Your portfolios fell at most ${pct(o.fall, 1).replace("−", "")} from a high; the Sensex fell ${pct(o.fall_sensex, 1).replace("−", "")}. You gave up ${Math.round((1 - o.fall / o.fall_sensex) * 100)}% less at the worst.` : `Your portfolios fell further than the Sensex at the worst: ${pct(o.fall, 1)} against ${pct(o.fall_sensex, 1)}.`) : "Not enough days yet to judge."}</p></div>
       <div className="space-y-5">
-        {[["All your portfolios", o.fall, BLUE], ["Sensex", o.fall_sensex, GREY]].map(([k, v, c]) => <div key={k}><div className="mb-1.5 flex justify-between text-[13.5px]"><span className={k === "Sensex" ? "text-ink2" : "font-semibold"}>{k}</span><span className="font-mono tabular-nums">{pct(v)}</span></div>
+        {[[o.only || "All your portfolios", o.fall, BLUE], ["Sensex", o.fall_sensex, GREY]].map(([k, v, c]) => <div key={k}><div className="mb-1.5 flex justify-between text-[13.5px]"><span className={k === "Sensex" ? "text-ink2" : "font-semibold"}>{k}</span><span className="font-mono tabular-nums">{pct(v)}</span></div>
           <div className="h-5 overflow-hidden rounded-[3px] bg-white/[.06]"><motion.div className="h-full" style={{ background: c }} initial={{ width: 0 }} animate={{ width: `${Math.abs(v || 0) / Math.max(Math.abs(o.fall || 0), Math.abs(o.fall_sensex || 0), .01) * 100}%` }} transition={{ duration: .7 }} /></div></div>)}
         <div className="grid grid-cols-3 gap-4 border-t border-white/10 pt-4">
           <div><div className="font-mono text-[10.5px] tracking-[.15em] text-ink3">TODAY</div><div className={"mt-1 text-[20px] font-semibold tabular-nums " + tone(t.today)}>{rupees(t.today)}</div><div className="text-[12px] text-ink3">on prices of {day(o.on)}</div></div>
@@ -112,7 +114,7 @@ function Overview({ o }) {
   </div>;
 }
 
-const COLS = [["ticker", "Stock", "l"], ["sector", "Sector", "l"], ["shares", "Units", "r"], ["close", "Price", "r"], ["worth", "Market value", "r"], ["today", "Today", "r"], ["gain", "Gain or loss", "r"], ["weight", "Weight", "r"], ["model", "Predictor", "r"], ["year", "Last 12 months", "r"]];
+const COLS = [["ticker", "Stock", "l"], ["sector", "Sector", "l"], ["shares", "Units", "r"], ["close", "Price", "r"], ["worth", "Market value", "r"], ["today", "Today", "r"], ["gain", "Gain or loss", "r"], ["weight", "Weight", "r"], ["model", "Pick score", "r"], ["year", "Last 12 months", "r"]];
 function Holdings({ o }) {
   const [by, setBy] = useState(["worth", -1]), [q, setQ] = useState(""), most = Math.max(...o.holdings.map(h => h.worth), 1);
   const list = useMemo(() => { const f = q.trim().toLowerCase(), l = o.holdings.filter(h => !f || (h.ticker + " " + h.name + " " + h.sector + " " + h.in.join(" ")).toLowerCase().includes(f));
@@ -132,29 +134,36 @@ function Holdings({ o }) {
         <td className={"px-3 text-right font-mono tabular-nums " + (h.day == null ? "" : h.day > 0 ? "bg-up/15 text-up" : h.day < 0 ? "bg-down/15 text-down" : "")}>{h.day == null ? "–" : <>{h.day > 0 ? "▲" : h.day < 0 ? "▼" : ""} {rupees(h.today)} <span className="text-[11px]">{pct(h.day)}</span></>}</td>
         <td className={"px-3 text-right font-mono tabular-nums " + tone(h.gain)}>{rupees(h.gain)} <span className="text-[11px]">{pct(h.gain_pct, 1)}</span></td>
         <td className="px-3 text-right font-mono tabular-nums text-ink2">{(h.weight * 100).toFixed(1)}%</td>
-        <td className="px-3 text-right">{h.model == null ? <span className="text-ink3">–</span> : <span className={"inline-grid size-7 place-items-center rounded-full text-[11px] font-semibold " + (h.model >= 67 ? "bg-up/20 text-up" : h.model <= 33 ? "bg-down/20 text-down" : "bg-white/10")} title={`Place ${h.model} of 100 on the predictor`}>{h.model}</span>}</td>
+        <td className="px-3 text-right">{h.model == null ? <span className="text-ink3">–</span> : <span className={"inline-grid size-7 place-items-center rounded-full text-[11px] font-semibold " + (h.model >= 67 ? "bg-up/20 text-up" : h.model <= 33 ? "bg-down/20 text-down" : "bg-white/10")} title={`Pick score ${h.model} of 100: its place among the most traded shares`}>{h.model}</span>}</td>
         <td className="px-3 py-1"><div className="flex justify-end"><Spark line={h.year} /></div></td></tr>)}
         <tr className="border-t border-white/20 font-semibold"><td className="px-3 py-2" colSpan={4}>{list.length} holdings</td><td className="px-3 text-right font-mono tabular-nums">{rupees(sum("worth"))}</td><td className={"px-3 text-right font-mono tabular-nums " + tone(sum("today"))}>{rupees(sum("today"))}</td><td className={"px-3 text-right font-mono tabular-nums " + tone(sum("gain"))}>{rupees(sum("gain"))}</td><td colSpan={3} /></tr></tbody></table></div>
-    <p className="mt-2 text-[11.5px] text-ink3">The same share in more than one portfolio is added up. Today: the last trading day's move on what you hold. Predictor: its place for the share among the most traded, 0 to 100. Click a column to sort it.</p>
+    <p className="mt-2 text-[11.5px] text-ink3">The same share in more than one portfolio is added up. Today: the last trading day's move on what you hold. Pick score: its place for the share among the most traded, 0 to 100. Click a column to sort it.</p>
   </div>;
 }
 
-const TABS = [["overview", "Overview"], ["holdings", "Holdings"], ["pnl", "Profit and loss"], ["mine", "Your portfolios"], ["predictor", "The predictor"], ["ideas", "Ideas and reading list"]];
+const TABS = [["overview", "Overview"], ["holdings", "Holdings"], ["pnl", "Profit and loss"], ["mine", "Your portfolios"], ["research", "Personal research"]];
 export function Personal({ s }) {
-  const [o, setO] = useState(null), [tab, setTab] = useState(() => localStorage.getItem("personalTab") || "overview"), [seen, setSeen] = useState(() => new Set([localStorage.getItem("personalTab") || "overview"]));
+  const [o, setO] = useState(null), [tab, setTab] = useState(() => (k => TABS.some(x => x[0] === k) ? k : "overview")(localStorage.getItem("personalTab"))), [seen, setSeen] = useState(() => new Set([(k => TABS.some(x => x[0] === k) ? k : "overview")(localStorage.getItem("personalTab"))]));
   useEffect(() => { let on = true; first.then(r => on && setO(r));
     const again = () => { load().then(r => on && setO(r)); };
+    addEventListener("personal-pick", again);
     const t = setInterval(again, 60000); addEventListener("folio-saved", again); addEventListener("folio-changed", again);
-    return () => { on = false; clearInterval(t); removeEventListener("folio-saved", again); removeEventListener("folio-changed", again); }; }, []);
+    return () => { on = false; clearInterval(t); removeEventListener("folio-saved", again); removeEventListener("folio-changed", again); removeEventListener("personal-pick", again); }; }, []);
+  const pick = name => { localStorage.setItem("personalPick", name); setO(x => x && { ...x, loading: true }); dispatchEvent(new Event("personal-pick")); };
   const go = k => { setTab(k); setSeen(x => new Set(x).add(k)); localStorage.setItem("personalTab", k); };
   const t = o?.total, n = o?.portfolios?.length || 0;
   const part = (k, el) => seen.has(k) && <div key={k} hidden={tab !== k}>{el}</div>;
   return <div className="h-full overflow-auto">
     <div className="mx-auto max-w-[1500px] p-5 lg:p-8">
       <header className="flex flex-wrap items-start gap-6">
-        <div className="min-w-0 flex-1"><div className="flex items-center gap-3"><span className="rounded-md bg-[#6f8cff]/15 px-2.5 py-1 font-mono text-[12px] tracking-[.15em] text-[#a9b8ff]">P:ALL</span><span className="font-mono text-[12px] tracking-[.25em] text-ink3">PERSONAL PORTFOLIO</span></div>
-          <h2 className="mt-3 text-[40px] leading-tight font-semibold tracking-tight lg:text-[48px]">Everything you hold</h2>
-          <p className="mt-1 text-[15px] text-ink3">{o?.user ? `${n} portfolio${n === 1 ? "" : "s"} · ${t?.holdings ?? 0} holdings across ${t?.sectors ?? 0} sectors · prices of ${day(o.on)}` : "Your portfolios, the predictor, the ideas and the papers, in one place"}</p></div>
+        <div className="min-w-0 flex-1"><div className="flex items-center gap-3"><label className="relative inline-flex items-center rounded-md bg-[#6f8cff]/15 font-mono text-[12px] tracking-[.15em] text-[#a9b8ff] ring-1 ring-[#6f8cff]/30 hover:bg-[#6f8cff]/25" title="Choose a portfolio, or all of them">
+            <select aria-label="Portfolio" value={o?.only || ""} onChange={e => pick(e.target.value)} className="cursor-pointer appearance-none bg-transparent py-1 pr-7 pl-2.5 uppercase outline-none">
+              <option value="" className="bg-[#1a2250]">P:ALL</option>
+              {(o?.every || []).map(n => <option key={n} value={n} className="bg-[#1a2250]">P:{n}</option>)}
+            </select><ChevronDown size={13} className="pointer-events-none absolute right-2" /></label>
+          {o?.loading && <span className="text-[12px] text-ink3">loading…</span>}<span className="font-mono text-[12px] tracking-[.25em] text-ink3">PERSONAL PORTFOLIO</span></div>
+          <h2 className="mt-3 text-[40px] leading-tight font-semibold tracking-tight lg:text-[48px]">{o?.only || "Everything you hold"}</h2>
+          <p className="mt-1 text-[15px] text-ink3">{o?.user ? `${n} portfolio${n === 1 ? "" : "s"} · ${t?.holdings ?? 0} holdings across ${t?.sectors ?? 0} sectors · prices of ${day(o.on)}` : "Your portfolios and your research, in one place"}</p></div>
         {t && <div className="text-right"><div className="font-mono text-[12px] tracking-[.25em] text-ink3">TOTAL VALUE</div><div className="mt-1 text-[40px] leading-none font-bold tracking-tight tabular-nums">{rupees(t.worth)}</div>
           <div className={"mt-2 inline-flex items-center gap-1 text-[15px] font-semibold tabular-nums " + tone(t.today)}>{t.today >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{rupees(t.today)} ({pct(t.today / (t.worth - t.today))}) <span className="font-normal text-ink3">today</span></div></div>}
       </header>
@@ -176,8 +185,7 @@ export function Personal({ s }) {
           {part("holdings", !o ? <Wait /> : o.holdings?.length ? <Holdings o={o} /> : <p className="text-ink3">No holdings yet.</p>)}
           {part("pnl", <section className="card px-5 pb-5 lg:px-7 lg:pb-6"><Pnl /></section>)}
           {part("mine", <Folio s={s} />)}
-          {part("predictor", <Machine s={s} />)}
-          {part("ideas", <Ideas s={s} />)}
+          {part("research", <div className="space-y-6"><Machine s={s} /><Ideas s={s} /></div>)}
       </div>
       <p className="mt-10 border-t border-white/10 pt-4 font-mono text-[11px] text-ink3">Your own portfolios, on the prices in your database. Past results do not say what comes next; for research, not investment advice.</p>
     </div>

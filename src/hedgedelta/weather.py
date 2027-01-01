@@ -30,6 +30,7 @@ YEARS = 5
 NEAR = 3.0  # degrees around the place for the satellite events, about 330 km
 RAINY = 1.0  # mm in a day
 HOT = 35.0  # °C
+PAUSE = 12  # seconds between two climate models asked of the free service (see models)
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
@@ -49,7 +50,8 @@ def _get(url: str, params: dict, what: str, timeout: int = 90):
                 if "hour" in r.text.lower():
                     raise app.Stop(f"{what}: the free service's limit for this hour is used up. Try again within the hour.")
                 if attempt < 2:
-                    app.err.print(Text(f"  {what} is busy; trying again in {20 * (attempt + 1)} seconds.", "dim"))
+                    busy = "are" if what.endswith("models") else "is"
+                    app.err.print(Text(f"  {what} {busy} busy (the free service allows a set amount each minute); trying again in {20 * (attempt + 1)} seconds.", "dim"))
                     time.sleep(20 * (attempt + 1))
                 continue
             r.raise_for_status()
@@ -286,8 +288,16 @@ def models(p: dict, first: date, last: date) -> dict[str, dict[date, dict]]:
     much for one minute."""
     where = f"{p['lat']:.2f}_{p['lon']:.2f}"
     out: dict[str, dict[date, dict]] = {}
-    for m in MODELS:
-        def fetch(m=m):
+    last_ask = [0.0]
+    for i, m in enumerate(MODELS):
+        def fetch(m=m, i=i):
+            # ten years of days of one model is about a sixth of what the free service allows in a minute: asked one after another
+            # without a pause, the fifth or sixth was refused and the screen waited a minute. A pause of 12 seconds keeps under it.
+            wait = PAUSE - (time.time() - last_ask[0])
+            if last_ask[0] and wait > 0:
+                app.err.print(Text(f"  Climate model {i + 1} of {len(MODELS)} in {wait:.0f} seconds (kept for a month after this).", "dim"))
+                time.sleep(wait)
+            last_ask[0] = time.time()
             return _get("https://climate-api.open-meteo.com/v1/climate",
                         {"latitude": f"{p['lat']:.4f}", "longitude": f"{p['lon']:.4f}", "start_date": first.isoformat(), "end_date": last.isoformat(),
                          "models": m, "daily": "temperature_2m_mean,temperature_2m_max,precipitation_sum,snowfall_sum"}, "The climate models", timeout=180)

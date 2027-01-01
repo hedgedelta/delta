@@ -206,10 +206,10 @@ export function Machine({ s }) {
   useEffect(() => { let on = true; get("machine").then(r => on && set(r)).catch(() => {}); return () => { on = false; }; }, [!s?.papers]);
   if (!m?.test) return null;
   const t = m.test, most = Math.max(...m.inputs.map(i => i.weight));
-  return <section aria-label="The predictor" className="card relative overflow-hidden p-5 lg:p-6">
+  return <section aria-label="Stock picks" className="card relative overflow-hidden p-5 lg:p-6">
     <div className="pointer-events-none absolute -top-24 -right-16 size-80 rounded-full bg-[#ffb340]/15 blur-[80px]" />
     <div className="relative flex flex-wrap items-start gap-3">
-      <div className="min-w-0 flex-1"><p className="text-[12px] tracking-wide text-[#ffcf8a] uppercase">The predictor</p><h3 className="display text-[34px] leading-tight">One model, every signal</h3>
+      <div className="min-w-0 flex-1"><p className="text-[12px] tracking-wide text-[#ffcf8a] uppercase">Stock picks</p><h3 className="display text-[34px] leading-tight">One model, every signal</h3>
         <p className="max-w-3xl text-ink2">It joins the price signals the papers study with the money behind each share: institutions' deals, promoters' and directors' own trades, short selling, delivery and pledges. Each month it ranks the {m.top} most traded shares for the next {m.ahead} trading days. It learned only from the years before each year it was tested on.</p></div>
       <span className={"rounded-full px-3.5 py-1.5 text-[13px] font-semibold " + (t.better >= .9 ? "bg-up/15 text-up" : "bg-white/10 text-ink")}>Beat {Math.round(t.better * 100)}% of random portfolios</span></div>
     <div className="relative mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">

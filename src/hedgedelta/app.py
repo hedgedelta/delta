@@ -2467,6 +2467,13 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("name", nargs="*", help="for example nifty 50; leave out for the list")
     s.add_argument("--rows", type=int, help="show only the latest N days")
     dates(s)
+    from . import fleet as _fleet, projects as _projects
+
+    add("ships", _fleet.show, "Live ships: tankers and cargo ships heard now on the sea lanes and at India's ports; an MMSI for one ship's path").add_argument(
+        "words", nargs="*", help="leave out for all; tankers, gas, cargo; a lane (hormuz, suez, malacca, rotterdam, mumbai, india ...); a name; 24h")
+    s = add("projects", _projects.show, "Infrastructure projects in India: government and private, upcoming, ongoing and done")
+    s.add_argument("words", nargs="*", help="upcoming, ongoing, completed; government, private; a sector; a state; delayed; any word")
+    s.add_argument("--rows", type=int, help="list at most N projects (300 if left out)")
     from . import listings as _listings
 
     add("listings", _listings.show, "New listings: companies new on NSE or BSE, found and fetched in full by delta").add_argument(

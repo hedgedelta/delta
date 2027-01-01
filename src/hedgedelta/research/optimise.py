@@ -224,7 +224,7 @@ def for_page(root: Path, user: str | None, name: str = "", tickers: str = "", ri
         else:
             now = (machine.result(root) or {}).get("now") or {}
             ts = [t for t, _ in sorted(now.items(), key=lambda kv: -(kv[1][0] or 0))[:10]]
-            label = "The predictor's top ten"
+            label = "Top ten stock picks"
     out = optimise(root, ts, worth, risk, ax)
     out.update(label=label, amount=amount, portfolios=[p["name"] for p in (folio.mine(root, user) if user else [])])
     return out

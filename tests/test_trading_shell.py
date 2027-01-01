@@ -26,14 +26,14 @@ def research(tmp_path, monkeypatch):
 
 
 def test_every_number_once_and_1_to_38_unchanged(research):
-    assert set(shell.MENU) == set(range(1, 80))  # a number written twice would leave one out
+    assert set(shell.MENU) == set(range(1, 82))  # a number written twice would leave one out
     for n, cmd in BEFORE.items():
         assert shell.MENU[n]["root"][0] == cmd
     assert shell.MENU[38]["root"][1] == "Microstructure / Depth"
     names = [x[0] for n, w in shell.MENU.items() for k, x in w.items() if k == "root"]
     new = [shell.MENU[n]["root"][0] for n in range(39, 75)]
     assert len(set(new)) == len(new) and not set(new) & set(BEFORE.values()) - {"upcoming"} and not set(new) & KEYS
-    assert len(names) == 77  # 15 and 16 are a user's own
+    assert len(names) == 79  # 15 and 16 are a user's own
 
 
 def test_each_new_screen_shows_its_state_and_returns(research, capsys):

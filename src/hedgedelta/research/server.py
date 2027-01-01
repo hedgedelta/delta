@@ -465,7 +465,7 @@ def handler(desk: Desk, secret: str, port: int):
                 if path == "folio/overview":
                     from . import personal
 
-                    return personal.overview(desk.root, user)
+                    return personal.overview(desk.root, user, str(q.get("name", ""))[:40])
                 if path == "folio/mine":
                     return {"user": user, "list": folio.mine(desk.root, user) if user else []}
                 if path == "folio/moved":

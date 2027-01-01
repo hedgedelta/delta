@@ -123,6 +123,7 @@ EXAMPLES = {
     "results": ["results TCS"], "shareholding": ["shareholding TCS"], "actions": ["actions TCS"],
     "futures": ["futures TCS", "futures TCS --from 2024-01-01 --to 2024-03-31", "futures NIFTY --csv nifty.csv"], "options": ["options TCS", "options TCS --kind CE --expiry 2026-12-29"],
     "index": ["index", "index nifty 50", "index nifty bank --from 2020-01-01"],
+    "ships": ["ships", "ships tankers", "ships india", "ships hormuz 24h", "ships 477912300"], "projects": ["projects", "projects upcoming", "projects ongoing private", "projects roads maharashtra", "projects completed power"],
     "indices": ["indices", "indices sectors", "indices nifty it", "indices compare nifty 50, sensex", "indices make", "indices delete my banks"], "ipos": ["ipos", "ipos 2024"],
     "sql": ["sql SELECT * FROM deals WHERE ticker = 'TCS'", "sql SELECT sector, count(*) FROM companies GROUP BY sector --csv sectors.csv"],
     "db": ["db", "db --check"], "tables": ["tables"], "files": ["files", "files show 1", "files open 1", "files delete 1"], "open": ["open 3"],

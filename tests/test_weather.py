@@ -1,10 +1,18 @@
 """The weather screen, on made-up data: no network."""
 import math
+
+import pytest
 from datetime import date, timedelta
 
 from rich.console import Console
 
 from hedgedelta import app, weather
+
+
+
+@pytest.fixture(autouse=True)
+def _no_pause(monkeypatch):
+    monkeypatch.setattr(weather, "PAUSE", 0)
 
 
 def made_up(first, last, warm=0.0, wet=1.0):
@@ -49,7 +57,7 @@ def test_options_3_opens_weather_in_a_tab(monkeypatch):
     said = iter(["3", "pune"])
     monkeypatch.setattr(shell, "ask", lambda *a, **k: next(said))
     opened = []
-    monkeypatch.setattr(shell, "open_tab", lambda line="", said="": opened.append(line))
+    monkeypatch.setattr(shell, "open_tab", lambda line="", said="", title=None: opened.append(line))
     monkeypatch.setattr(system, "WINDOWS", True)
     assert shell.m_options() is None and opened == ["weather pune"]
 
@@ -91,7 +99,7 @@ def test_options_4_opens_the_learned_forecast(monkeypatch):
     said = iter(["4", "jaipur"])
     monkeypatch.setattr(shell, "ask", lambda *a, **k: next(said))
     opened = []
-    monkeypatch.setattr(shell, "open_tab", lambda line="", said="": opened.append(line))
+    monkeypatch.setattr(shell, "open_tab", lambda line="", said="", title=None: opened.append(line))
     monkeypatch.setattr(system, "WINDOWS", True)
     assert shell.m_options() is None and opened == ["weather jaipur --learn"]
     assert app.parser().parse_args(["weather", "jaipur", "--learn"]).learn

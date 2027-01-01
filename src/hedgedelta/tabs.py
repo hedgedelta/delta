@@ -143,11 +143,11 @@ def leave(everywhere: bool = False) -> None:
 
 
 # --------------------------------------------------------------------------- a new tab
-def new(line: str, company: tuple[str, str] | None, papers: str | bool) -> None:
-    """Open a tab of its own with delta in it: at this company, and with this line typed."""
+def new(line: str, company: tuple[str, str] | None, papers: str | bool, title: str | None = None) -> None:
+    """Open a tab of its own with delta in it: at this company, and with this line typed. `title`: the tab's name."""
     key = secrets.token_hex(8)
     (folder() / f"tab-{key}").write_text(json.dumps({"line": line, "company": company, "papers": papers}), encoding="utf-8")  # so nothing that was typed becomes part of a command line
-    title = re.sub(r"[^\w .-]", "", f"delta {(company or ['', ''])[0]} {line}")[:40].strip()
+    title = re.sub(r"[^\w .:-]", "", (title or f"delta {(company or ['', ''])[0]} {line}").replace("&", "AND" if title and title.isupper() else "and"))[:40].strip()
     root = app.PROJECT
     if system.WINDOWS:
         run = ["cmd.exe", "/c", str(root / "delta.bat"), "--tab", key]
