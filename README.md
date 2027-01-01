@@ -8,7 +8,6 @@
 Indian market data from NSE and BSE, on your own computer, in one menu.</p>
 
 <p align="center">
-  <a href="https://pypi.org/project/hedgedelta/"><img alt="pip install hedgedelta" src="https://img.shields.io/badge/pip%20install-hedgedelta-c8875a"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-555">
   <img alt="Proprietary licence" src="https://img.shields.io/badge/licence-proprietary-b87333">
@@ -130,8 +129,7 @@ can't read the accounts or files on your computer. Forgot a password: `delta-adm
   you get everything that was found, without the summary in words.
 * **Lab** in Research runs models in Python, and in C, C++ and Rust when a compiler is installed. Only root can run code there.
 * **Infrastructure** (number 28) keeps its projects in a PostgreSQL database of its own; install [PostgreSQL](https://www.postgresql.org/download/) and delta makes that database itself.
-* Weather forecasts with a neural network: `pip install "hedgedelta[weather]"`.
-* The AI lab (graph neural networks and other models side by side in a notebook, tuning with Optuna): `pip install "hedgedelta[lab]"`; `[all]` has everything.
+* Weather forecasts with a neural network, and the AI lab (graph neural networks and other models side by side in a notebook, tuning with Optuna), need PyTorch and the lab's libraries. The installer puts them in unless you add `-Light` or `--light`.
 
 ## Commands
 
