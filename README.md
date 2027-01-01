@@ -25,9 +25,9 @@ Everything stays on your computer. delta has no server of its own and sends noth
 
 ![The delta menu](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/terminal-menu.svg)
 
-![HedgeDelta Research: a company, its links, and its price](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-company.jpg)
+![HedgeDelta Research: the map of companies, investors, directors and news, coloured by sector](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-map.jpg)
 
-<sub>Screenshots of the real program on made-up companies.</sub>
+<sub>Screenshots of the real program, 1 January 2027.</sub>
 
 ## What it does
 
@@ -57,7 +57,11 @@ Everything stays on your computer. delta has no server of its own and sends noth
 * The Lab: the whole predictor's code, in Python, C, C++ and Rust, to change, train and backtest on your own data
 * Ask me anything, answered from the database (with a local [Ollama](https://ollama.com) model if you have one)
 
-![The Lab: the whole predictor, yours to change](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-lab.jpg)
+![The market as a heat map by sector, with the exchange-style price board](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-market.jpg)
+
+![The portfolio optimiser: every mix by risk and return, the efficient frontier, and a 3D slice through n dimensions](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-optimiser.jpg)
+
+![The Lab notebook: a graph neural network beside other models, with every table of the database on the right](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-lab.jpg)
 
 **Practice, with pretend money only**
 * An options desk: chains, strategy builder, backtests and paper trading
