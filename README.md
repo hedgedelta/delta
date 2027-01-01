@@ -76,14 +76,6 @@ Everything stays on your computer. delta has no server of its own and sends noth
 
 You need Python 3.11 or newer ([python.org](https://www.python.org/downloads/); on Windows tick "Add python.exe to PATH").
 
-```bash
-pip install hedgedelta
-delta-admin setup      # once: makes the first account, root, with a password you choose
-delta                  # the menu
-```
-
-`pip install "hedgedelta[all]"` adds the AI lab's libraries too (PyTorch, Optuna, Jupyter, Matplotlib).
-
 ### From GitHub, everything in one step
 
 ```bash
