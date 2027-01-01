@@ -126,16 +126,6 @@ Nothing is hidden. Type `delta paths` to see every folder delta uses and every w
 To keep everything somewhere else, set `HEDGEDELTA_HOME` before you start delta, for example
 `setx HEDGEDELTA_HOME D:\HedgeDelta` on Windows or `export HEDGEDELTA_HOME=~/data/hedgedelta` on a Mac or Linux.
 
-### Websites delta reads from
-
-The exchanges through the open-source clients [`nse`](https://pypi.org/project/nse/) and [`bse`](https://pypi.org/project/bse/)
-(www.nseindia.com, nsearchives.nseindia.com, www.bseindia.com, api.bseindia.com); live prices through
-[`yfinance`](https://pypi.org/project/yfinance/); SEBI (offer documents of IPOs); RBI; AMFI and fund houses (mutual funds);
-news publishers' RSS feeds (Economic Times, Mint, The Hindu, BusinessLine, Times of India, Indian Express, Google News);
-arXiv, Crossref and Quantocracy (papers for Research); World Bank, data.gov sources and MoSPI (infrastructure projects);
-NOAA, NASA, Open-Meteo, Meteostat and IMD (weather); OpenStreetMap, Photon and GeoNames (places). `delta paths` prints the
-complete list, read from the code itself.
-
 ## Accounts
 
 `delta-admin setup` makes root. Others can register from the first screen of `delta`. Every account sees the same data and the
