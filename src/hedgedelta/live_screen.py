@@ -223,7 +223,7 @@ def delay_check(words: list[str], for_: int) -> None:
         import yfinance
 
         app.out.print(Text("\nThe market is closed, so only the last prices can be compared. Run this again while it is open.", "#d8c39a"))
-        table = app.table("Exchange", "Website", "Yahoo", "Yahoo's time")
+        table = app.table("Exchange", "Website", "Live feed", "Feed time")
         for s, (_, x) in w.source.symbols.items():
             k = w.source.latest(yfinance, s)
             table.add_row(x, num(w.q[x]["last"], 2) if w.q[x] else "–", num(k.ltp, 2) if k else "–", f"{k.ts:%d %b %H:%M:%S}" if k else "–")
@@ -254,9 +254,9 @@ def report(t: str, ticks: list, seen: list[tuple]) -> Group:
         before = [k for k in ticks if k.received_at <= at]
         if before and x["last"]:
             apart.append(abs(before[-1].ltp - x["last"]))
-    table = app.table("", "Yahoo", "NSE website")
+    table = app.table("", "Live feed", "NSE website")
     table.add_row("Prices received", num(len(ticks)), num(len(seen)))
     table.add_row("Behind the trade", sec(late), sec(web))
     table.add_row("Time between prices", sec(live_stream.measured([k.received_at for k in ticks])), "4 s, as asked")
     table.add_row("Price apart", f"₹{num(mid(apart), 2)} in the middle, ₹{num(max(apart), 2)} at most" if apart else "–", "")
-    return Group(Text(f"\nDelay check: {t} on NSE", "bold"), table, *([] if ticks else [Text("Yahoo pushed nothing for this share in this time.", "#d8c39a")]))
+    return Group(Text(f"\nDelay check: {t} on NSE", "bold"), table, *([] if ticks else [Text("The live feed pushed nothing for this share in this time.", "#d8c39a")]))

@@ -264,11 +264,11 @@ def by_day(once: list[tuple]) -> list[tuple[date, list[Day]]]:
 # else what was bought in one line and what was sold in the next.
 PRICES = [("Low ₹", "low", app.BUY), ("High ₹", "high", app.SELL), ("Average ₹", "average", AVERAGE)]
 RESULT = [("Net ₹ cr", "net", gain), ("Profit/loss", "profit", gain), ("Net shares", "shares", "")]
-ONE = [("Date", "day", ""), ("Ticker", "ticker", ""), ("Bought ₹ cr", "bought", app.BUY), ("Shares bought", "n_bought", app.BUY), ("Avg buy ₹", "buy", ""), ("Sold ₹ cr", "sold", app.SELL), ("Shares sold", "n_sold", app.SELL),
-       ("Avg sell ₹", "sell", ""), *RESULT, *PRICES]
+ONE = [("Date", "day", ""), ("Ticker", "ticker", ""), ("Bought ₹ cr", "bought", app.BUY), ("Shares bought", "n_bought", app.BUY), ("Exp purchase price ₹", "buy", ""), ("Sold ₹ cr", "sold", app.SELL), ("Shares sold", "n_sold", app.SELL),
+       ("Exp selling price ₹", "sell", ""), *RESULT, *PRICES]
 TWO = [("Date", "day", ""), ("Ticker", "ticker", ""), ("", "Bought", app.BUY), ("Shares", "n_bought", app.BUY), ("Avg price ₹", "buy", ""), ("₹ crore", "bought", app.BUY), *RESULT, *PRICES]
 BELOW = {"Bought": ("Sold", app.SELL), "n_bought": ("n_sold", app.SELL), "buy": ("sell", ""), "bought": ("sold", app.SELL)}
-SHORT = {"Profit/loss": "P/L", "Average ₹": "Avg ₹", "Avg price ₹": "Price ₹"}
+SHORT = {"Profit/loss": "P/L", "Average ₹": "Avg ₹", "Avg price ₹": "Price ₹", "Exp purchase price ₹": "Exp buy ₹", "Exp selling price ₹": "Exp sell ₹"}
 
 
 def day_table(days: list[tuple[date, list[Day]]]):
@@ -295,14 +295,17 @@ def day_table(days: list[tuple[date, list[Day]]]):
         s = "0.00" if isinstance(v, float) and abs(v) < 0.005 else f"{v:.2f}" if isinstance(v, float) and abs(v) < 0.01 else app.cell(v)
         return s, "" if s in ("", "–") else style(s) if callable(style) else style
 
+    entries = []  # made once and kept: the cells above are remembered by each entry's id, which a thrown-away total would pass on
+    for d, xs in days:
+        entries.append(list(xs))
+        if len(xs) > 1:
+            known = [x.profit for x in xs if x.profit is not None]
+            entries[-1].append({"day": d, "ticker": "Day total", "profit": sum(known) if known else None, **{k: sum(getattr(x, k) for x in xs) for k in ("bought", "sold", "net")}})
+
     def laid_out(cols: list[tuple], two: bool):
         """(headings, the lines of each company, widths)"""
         body = []
-        for d, xs in days:
-            many = list(xs)
-            if len(xs) > 1:
-                known = [x.profit for x in xs if x.profit is not None]
-                many.append({"day": d, "ticker": "Day total", "profit": sum(known) if known else None, **{k: sum(getattr(x, k) for x in xs) for k in ("bought", "sold", "net")}})
+        for many in entries:
             for x in many:
                 lines = [[shown(x, k, style) for _, k, style in cols]]
                 if two:

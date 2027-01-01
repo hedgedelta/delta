@@ -1,0 +1,19 @@
+{
+  "version": "2026-04-01",
+  "note": "Indian statutory and exchange charges on a trade. Update by adding a new file named by the day it takes effect; the newest one not in the future is used. Brokerage is your broker's own and is asked for.",
+  "sources": [
+    "STT: Union Budget 2026-27, futures 0.02% to 0.05% and option premium 0.10% to 0.15% on the sell side, from 1 April 2026; delivery and intraday unchanged",
+    "NSE transaction charges: broker charge lists of 2026; NSE revised them from 1 March 2026 (circular FA73061), check the exact figure there",
+    "Stamp duty: Indian Stamp Act, on the buy side only",
+    "SEBI turnover fee: Rs 10 a crore; GST 18% on brokerage, exchange charges and the SEBI fee"
+  ],
+  "gst_pct": 18.0,
+  "sebi_per_crore": 10.0,
+  "segments": {
+    "delivery": {"name": "Equity delivery", "stt_buy_pct": 0.1, "stt_sell_pct": 0.1, "exchange_pct": 0.00307, "stamp_buy_pct": 0.015, "margin_pct": 100.0},
+    "intraday": {"name": "Equity intraday", "stt_buy_pct": 0.0, "stt_sell_pct": 0.025, "exchange_pct": 0.00307, "stamp_buy_pct": 0.003, "margin_pct": 20.0},
+    "futures": {"name": "Equity futures", "stt_buy_pct": 0.0, "stt_sell_pct": 0.05, "exchange_pct": 0.00183, "stamp_buy_pct": 0.002, "margin_pct": null},
+    "options": {"name": "Equity options (on the premium)", "stt_buy_pct": 0.0, "stt_sell_pct": 0.15, "exchange_pct": 0.03553, "stamp_buy_pct": 0.003, "margin_pct": null}
+  },
+  "margin_note": "Intraday equity: at least 20% under SEBI's peak margin rule. Futures and sold options: SPAN and exposure margin from the clearing corporation's daily file, not yet downloaded by delta."
+}

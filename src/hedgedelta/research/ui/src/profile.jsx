@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AreaSeries, HistogramSeries, createChart, createSeriesMarkers } from "lightweight-charts";
+import { AreaSeries, CandlestickSeries, HistogramSeries, LineSeries, createChart, createSeriesMarkers } from "lightweight-charts";
 import { ArrowDownRight, ArrowUpRight, Crosshair, Link2, Minus, Search } from "lucide-react";
 import { Change, Gain, H, Pct, tint, Icon, KIND, Note, Row, Source, Wait, day, get, inr, money, num, post, web } from "./bits.jsx";
 
@@ -27,31 +27,81 @@ const Spike = ({ x }) => <Row>
   {x.early.length > 0 && <Note>Insiders had dealt the same way before: {x.early.map(y => `${y.text} on ${day(y.at)}${y.amount ? " for " + inr(y.amount) : ""}`).join("; ")}</Note>}
 </Row>;
 
+// The price chart (Nik, 1 Jan 2027: graphs in Research as in delta's terminal): candles, averages, Bollinger bands and an index beside it,
+// the wheel zooms, dragging moves it in time, and the candle under the pointer is written out in full above the chart.
+const UPC = "#45f0a4", DNC = "#ff5f7a", MA1 = "#e0b46a", MA2 = "#f4a7c0", BND = "#4f8f86", VSC = "#ffffff";
+const avg = (xs, n) => xs.map((_, i) => i + 1 < n ? null : xs.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n);
+const sd = (xs, n, m) => xs.map((_, i) => i + 1 < n ? null : Math.sqrt(xs.slice(i + 1 - n, i + 1).reduce((a, b) => a + (b - m[i]) ** 2, 0) / n));
+const BENCHES = ["Nifty 50", "Nifty Bank", "Nifty IT", "Nifty Midcap 100", "Nifty Smallcap 100", "Nifty Next 50"];
+const f2 = v => v == null ? "–" : v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 function Chart({ id, spikes, actions, ahead }) {
-  const box = useRef(), [rows, set] = useState(null), [span, setSpan] = useState(365), api = useRef();
+  const box = useRef(), [rows, set] = useState(null), [span, setSpan] = useState(365), api = useRef(), [hov, setHov] = useState(null);
+  const [look, setLook] = useState({ candles: true, ma: true, bands: false, vol: true }), [vs, setVs] = useState(""), [bench, setBench] = useState(null), [big, setBig] = useState(false);
+  useEffect(() => { if (!big) return; const k = e => e.key === "Escape" && setBig(false); addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [big]);
   useEffect(() => { let on = true; get("chart", { id }).then(r => on && set(r)).catch(() => on && set([])); return () => { on = false; }; }, [id]);
+  useEffect(() => { let on = true; setBench(null); if (vs) get("bench", { id, name: vs }).then(r => on && setBench(r)).catch(() => on && setBench([])); return () => { on = false; }; }, [vs, id]);
+  const calc = useMemo(() => {
+    if (!rows?.length) return null;
+    const cl = rows.map(r => r[1]), a20 = avg(cl, 20), a50 = avg(cl, 50), s20 = sd(cl, 20, a20);
+    return { cl, a20, a50, up: a20.map((m, i) => m == null ? null : m + 2 * s20[i]), lo: a20.map((m, i) => m == null ? null : m - 2 * s20[i]), at: new Map(rows.map((r, i) => [r[0], i])) };
+  }, [rows]);
   useEffect(() => {
-    if (!rows?.length || !box.current) return;
-    const c = createChart(box.current, { autoSize: true, layout: { background: { color: "transparent" }, textColor: "#a6abb5", fontFamily: "Archivo, Segoe UI, sans-serif", fontSize: 11 }, grid: { vertLines: { visible: false }, horzLines: { color: "#ffffff12" } }, rightPriceScale: { borderVisible: false, scaleMargins: { top: .12, bottom: .24 } }, timeScale: { borderVisible: false, minBarSpacing: .05 }, crosshair: { horzLine: { labelBackgroundColor: "#3a4680" }, vertLine: { labelBackgroundColor: "#3a4680" } }, localization: { locale: "en-IN" }, handleScroll: { vertTouchDrag: false } });
-    const line = c.addSeries(AreaSeries, { lineColor: "#a9b8ff", topColor: "#a9b8ff38", bottomColor: "#a9b8ff00", lineWidth: 2, priceLineVisible: false });
-    line.setData(rows.map(r => ({ time: r[0], value: r[1] })));
-    const vol = c.addSeries(HistogramSeries, { priceScaleId: "v", color: "#454c5a", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
-    vol.setData(rows.filter(r => r[2] != null).map(r => ({ time: r[0], value: r[2] / 1e7 }))); c.priceScale("v").applyOptions({ scaleMargins: { top: .84, bottom: 0 } });
+    if (!rows?.length || !box.current || !calc) return;
+    const c = createChart(box.current, { autoSize: true, layout: { background: { color: "transparent" }, textColor: "#a6abb5", fontFamily: "Archivo, Segoe UI, sans-serif", fontSize: 11 }, grid: { vertLines: { visible: false }, horzLines: { color: "#ffffff12" } }, rightPriceScale: { borderVisible: false, scaleMargins: { top: .08, bottom: look.vol ? .22 : .06 } }, timeScale: { borderVisible: false, minBarSpacing: .5, rightOffset: 3 }, crosshair: { mode: 0, horzLine: { labelBackgroundColor: "#3a4680" }, vertLine: { labelBackgroundColor: "#3a4680" } }, localization: { locale: "en-IN" }, handleScroll: { vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: true } });
+    const ohlc = rows.every(r => r.length > 3) || rows.filter(r => r.length > 3).length > rows.length * .8;
+    const main = look.candles && ohlc
+      ? c.addSeries(CandlestickSeries, { upColor: UPC, downColor: DNC, borderVisible: false, wickUpColor: UPC, wickDownColor: DNC, priceLineVisible: false })
+      : c.addSeries(AreaSeries, { lineColor: "#a9b8ff", topColor: "#a9b8ff38", bottomColor: "#a9b8ff00", lineWidth: 2, priceLineVisible: false });
+    main.setData(look.candles && ohlc ? rows.map(r => r.length > 3 ? { time: r[0], open: r[3], high: r[4], low: r[5], close: r[1] } : { time: r[0], open: r[1], high: r[1], low: r[1], close: r[1] }) : rows.map(r => ({ time: r[0], value: r[1] })));
+    const line = (vals, color, width = 1, style = 0) => { const s = c.addSeries(LineSeries, { color, lineWidth: width, lineStyle: style, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }); s.setData(rows.map((r, i) => vals[i] == null ? { time: r[0] } : { time: r[0], value: vals[i] })); return s; };
+    if (look.ma) { line(calc.a20, MA1); line(calc.a50, MA2); }
+    if (look.bands) { line(calc.up, BND, 1, 2); line(calc.lo, BND, 1, 2); }
+    if (look.vol) {
+      const vol = c.addSeries(HistogramSeries, { priceScaleId: "v", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
+      vol.setData(rows.filter(r => r[2] != null).map(r => ({ time: r[0], value: r[2] / 1e7, color: (r.length > 3 ? r[1] >= r[3] : true) ? UPC + "55" : DNC + "55" }))); c.priceScale("v").applyOptions({ scaleMargins: { top: .84, bottom: 0 } });
+    }
+    let vsLine = null;
+    if (bench?.length) {  // the index, started at the share's price where the visible part begins, so both run from one point
+      vsLine = c.addSeries(LineSeries, { color: VSC, lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
+      const bm = new Map(bench), rebase = () => { const r = c.timeScale().getVisibleLogicalRange(), i = Math.max(0, Math.min(rows.length - 1, Math.ceil(r?.from ?? 0))); let j = i; while (j < rows.length && !bm.has(rows[j][0])) j++; if (j >= rows.length) return; const k = rows[j][1] / bm.get(rows[j][0]); vsLine.setData(rows.filter(x => bm.has(x[0])).map(x => ({ time: x[0], value: bm.get(x[0]) * k }))); };
+      rebase(); c.timeScale().subscribeVisibleLogicalRangeChange(rebase); vsLine.bm = bm;
+    }
     const days = new Set(rows.map(r => r[0])), marks = [...(spikes || []).filter(x => days.has(x.day)).map(x => ({ time: x.day, position: x.ret > 0 ? "aboveBar" : "belowBar", shape: x.ret > 0 ? "arrowUp" : "arrowDown", color: x.around.length ? "#d8c39a" : "#a6abb5", size: .8 })), ...(actions || []).filter(x => days.has(String(x.at).slice(0, 10))).map(x => ({ time: String(x.at).slice(0, 10), position: "inBar", shape: "circle", color: "#6f9fd8", size: .6 }))].sort((a, b) => a.time < b.time ? -1 : 1);
-    createSeriesMarkers(line, marks);
+    createSeriesMarkers(main, marks);
     if (ahead) {  // the likely range, from the last day on
       const at = rows.at(-1)[0], later = n => new Date(new Date(at + "T00:00Z").getTime() + n * 864e5).toISOString().slice(0, 10), base = rows.at(-1)[1];
-      [[r => r.range[3], 1], [r => r.mid, 0], [r => r.range[0], 1]].forEach(([f, dash]) => { const s = c.addSeries(AreaSeries, { lineColor: "#f2efe9", topColor: "transparent", bottomColor: "transparent", lineWidth: dash ? 1 : 2, lineStyle: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }); s.setData([{ time: at, value: base }, ...Object.entries(ahead).map(([d, r]) => ({ time: later(+d), value: base * (1 + f(r)) }))]); });
+      [[r => r.range[3], 1], [r => r.mid, 0], [r => r.range[0], 1]].forEach(([f, dash]) => { const s = c.addSeries(LineSeries, { color: "#f2efe9", lineWidth: dash ? 1 : 2, lineStyle: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }); s.setData([{ time: at, value: base }, ...Object.entries(ahead).map(([d, r]) => ({ time: later(+d), value: base * (1 + f(r)) }))]); });
     }
+    c.subscribeCrosshairMove(p => { const i = p?.time != null ? calc.at.get(typeof p.time === "string" ? p.time : `${p.time.year}-${String(p.time.month).padStart(2, "0")}-${String(p.time.day).padStart(2, "0")}`) : undefined; setHov(i ?? null); });
     api.current = c;
     return () => { api.current = null; c.remove(); };
-  }, [rows, spikes, actions, ahead]);
-  useEffect(() => { if (!api.current || !rows?.length) return; const n = rows.length, last = new Date(rows.at(-1)[0]), from = rows.findIndex(r => (last - new Date(r[0])) / 864e5 <= span); api.current.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + (ahead ? 5 : 0) + 1 }); }, [rows, span, ahead, spikes]);
+  }, [rows, spikes, actions, ahead, look, bench, calc]);
+  useEffect(() => { if (!api.current || !rows?.length) return; const n = rows.length, last = new Date(rows.at(-1)[0]), from = span ? rows.findIndex(r => (last - new Date(r[0])) / 864e5 <= span) : 0; api.current.timeScale().setVisibleLogicalRange({ from: Math.max(0, from), to: n + (ahead ? 5 : 0) + 1 }); }, [rows, span, ahead, spikes, look, bench]);
   if (rows && !rows.length) return null;
-  return <div className="chart">
-    <div className="flex flex-wrap items-center justify-between px-1 pb-1"><span className="dim">Price, adjusted for splits; value traded in crore</span><span className="flex gap-0.5">{[[31, "1M"], [183, "6M"], [365, "1Y"], [1830, "5Y"]].map(([d, t]) => <button key={d} aria-pressed={span === d} onClick={() => setSpan(d)} className={"rounded-md px-2.5 py-1 text-[12px] transition " + (span === d ? "bg-raise font-semibold text-copper" : "text-ink3 hover:text-ink")}>{t}</button>)}</span></div>
-    <div ref={box} className="h-52" role="img" aria-label="Price chart. The strongest moves are listed under Price moves." />
-    <div className="dim flex flex-wrap gap-x-3 px-1 pt-1"><span><span className="text-warn">▲▼</span> strong move with news</span><span>▲▼ without</span><span><span className="text-[#6f9fd8]">●</span> dividend, bonus, split</span>{ahead && <span><span className="text-ink">┄</span> likely range ahead</span>}</div>
+  const i = hov ?? (rows ? rows.length - 1 : null), r = rows && i != null ? rows[i] : null, prev = r && i > 0 ? rows[i - 1][1] : null, ch = r && prev ? r[1] - prev : null;
+  const bm = bench?.length ? new Map(bench) : null, bv = r && bm ? bm.get(r[0]) : null;
+  const tog = (k, t) => <button key={k} aria-pressed={look[k]} onClick={() => setLook(l => ({ ...l, [k]: !l[k] }))} className={"rounded-md px-2 py-1 text-[12px] transition " + (look[k] ? "bg-raise font-semibold text-copper" : "text-ink3 hover:text-ink")}>{t}</button>;
+  return <div className={big ? "fixed inset-4 z-50 flex flex-col rounded-2xl border border-edge bg-panel p-4 shadow-2xl" : "chart"}>
+    <div className="flex flex-wrap items-center justify-between gap-1 px-1 pb-1">
+      <span className="flex flex-wrap gap-0.5">{tog("candles", "Candles")}{tog("ma", "Averages 20, 50")}{tog("bands", "Bollinger")}{tog("vol", "Volume")}
+        <select value={vs} onChange={e => setVs(e.target.value)} aria-label="Compare with an index" className="rounded-md border border-edge bg-well px-1.5 py-0.5 text-[12px] text-ink2"><option value="">Compare with…</option>{BENCHES.map(b => <option key={b} value={b}>{b}</option>)}</select>
+        <button onClick={() => setBig(!big)} className="rounded-md px-2 py-1 text-[12px] text-ink3 transition hover:text-ink">{big ? "Close ✕" : "Full screen ⤢"}</button></span>
+      <span className="flex gap-0.5">{[[31, "1M"], [92, "3M"], [183, "6M"], [365, "1Y"], [1830, "5Y"], [0, "All"]].map(([d, t]) => <button key={d} aria-pressed={span === d} onClick={() => setSpan(d)} className={"rounded-md px-2.5 py-1 text-[12px] transition " + (span === d ? "bg-raise font-semibold text-copper" : "text-ink3 hover:text-ink")}>{t}</button>)}</span>
+    </div>
+    {r && <div className="flex flex-wrap items-baseline gap-x-3 px-1 pb-1 font-mono text-[11.5px]">
+      <span className="rounded bg-copper px-1.5 font-semibold text-[#1b1712]">{day(r[0])}</span>
+      {r.length > 3 && <><span><span className="dim">O</span> {f2(r[3])}</span><span><span className="dim">H</span> <span style={{ color: UPC }}>{f2(r[4])}</span></span><span><span className="dim">L</span> <span style={{ color: DNC }}>{f2(r[5])}</span></span></>}
+      <span><span className="dim">C</span> <b>{f2(r[1])}</b></span>
+      {ch != null && <span style={{ color: ch >= 0 ? UPC : DNC }}>{ch >= 0 ? "+" : ""}{f2(ch)} ({(ch / prev * 100).toFixed(2)}%)</span>}
+      {r[2] != null && <span><span className="dim">traded</span> ₹{f2(r[2] / 1e7)} cr</span>}
+      {look.ma && <><span style={{ color: MA1 }}>avg 20 {f2(calc.a20[i])}</span><span style={{ color: MA2 }}>avg 50 {f2(calc.a50[i])}</span></>}
+      {look.bands && <span style={{ color: BND }}>bands {f2(calc.lo[i])} – {f2(calc.up[i])}</span>}
+      {bv != null && <span><span className="dim">{vs}</span> {f2(bv)}</span>}
+      {hov == null && <span className="dim">point at a day for its numbers; wheel zooms, drag moves</span>}
+    </div>}
+    <div ref={box} className={big ? "min-h-0 flex-1" : "h-80"} role="img" aria-label="Price chart. The strongest moves are listed under Price moves." />
+    <div className="dim flex flex-wrap gap-x-3 px-1 pt-1"><span>Prices adjusted for splits and bonuses; value traded in crore</span><span><span className="text-warn">▲▼</span> strong move with news</span><span>▲▼ without</span><span><span className="text-[#6f9fd8]">●</span> dividend, bonus, split</span>{ahead && <span><span className="text-ink">┄</span> likely range ahead</span>}{bench?.length > 0 && <span><span className="text-white">━</span> {vs}, from the same start</span>}</div>
   </div>;
 }
 
@@ -95,6 +145,16 @@ export function Tested({ h }) {
     <table className="w-full text-[13px]"><thead><tr className="text-left text-ink3"><th className="py-1 font-normal">Ahead</th><th className="text-right font-normal">Beat the middle?</th><th className="text-right font-normal">Up or down?</th><th className="text-right font-normal">Always the same</th><th className="text-right font-normal">In the range</th></tr></thead>
       <tbody>{Object.entries(h).map(([d, r]) => <tr key={d} className="border-t border-edge/50 tabular-nums"><td className="py-1">{d} days</td>{[r.right_side, r.direction, r.always_same, r.inside].map((v, i) => <td key={i} className="text-right">{(v * 100).toFixed(1)}%</td>)}</tr>)}</tbody></table>
     <p className="dim mt-2">Right guesses on {h[30].years}, each year guessed only from the years before it, companies that no longer exist included. A coin gets 50%. "Always the same" is what one gets by always saying up, or always down: where "Up or down?" is not above it, the forecast does not help there. The range is right far more often than the direction.</p></>;
+}
+
+// what each model deployed from the Lab's notebook says of this share today (Nik, 1 Jan 2027)
+function Ranks({ ticker }) {
+  const [r, setR] = useState(null);
+  useEffect(() => { if (ticker) get("nb/ranks", { ticker }).then(setR).catch(() => setR([])); }, [ticker]);
+  if (!r?.length) return null;
+  return <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2"><div className="dim text-[11.5px]">Deployed models, place among the shares they rank (100 is the best)</div>
+    {r.map(x => <div key={x.name} className="mt-1.5 flex items-center gap-3 text-[13px]"><span className="w-40 truncate">{x.name}</span><div className="h-1.5 flex-1 rounded-full bg-white/10"><div className="h-full rounded-full bg-copper" style={{ width: x.place + "%" }} /></div><span className="w-8 text-right tabular-nums">{x.place}</span></div>)}
+    <div className="dim mt-1 text-[11px]">Month {r[0].month}{r[0].ic != null && ` · tested rank correlation ${Number(r[0].ic).toFixed(3)}`}. A ranking from a tested model, not advice.</div></div>;
 }
 
 export function Profile({ id, open, show, ask, home }) {
@@ -145,7 +205,7 @@ export function Profile({ id, open, show, ask, home }) {
     </div>}
     <div className="mt-4 flex flex-wrap gap-2"><button className="btn" onClick={() => open(id)}><Crosshair size={14} />Centre</button>{main && <button className="btn" onClick={more} disabled={!!dig}><Search size={14} />{dig || "Search for more now"}</button>}{main && <button className="btn" onClick={() => ask(`What is the connection between ${n.ticker || n.name} and `, false)}><Link2 size={14} />Connect with</button>}</div>
     {n.kind === "company" && <div className="mt-2 flex flex-wrap gap-1.5">{[`Why did ${n.ticker} move?`, `Is ${n.ticker} undervalued?`, `Where will ${n.ticker} be in 30 days?`].map(q => <button key={q} onClick={() => ask(q, true)} className="rounded-md border border-edge px-2.5 py-1 text-[12px] text-ink2 transition hover:border-copper hover:text-ink">{q}</button>)}</div>}
-    {n.kind === "company" && <><Chart id={id} spikes={p.spikes} actions={f.actions} ahead={ahead?.ahead} /><Pull id={id} /></>}
+    {n.kind === "company" && <><Chart id={id} spikes={p.spikes} actions={f.actions} ahead={ahead?.ahead} /><Ranks ticker={n.ticker} /><Pull id={id} /></>}
     {now && <div className="mt-4">{[["P/E", now.pe > 0 && now.pe.toFixed(1)], ["Promoters hold", now.promoter_pct != null && now.promoter_pct.toFixed(1) + "%"], ["Sales, 12 months", inr(now.revenue_12m)], ["Profit, 12 months", now.net_profit_12m != null && <Gain v={now.net_profit_12m}>{inr(now.net_profit_12m)}</Gain>]].filter(x => x[1]).map(([k, v], i) => <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .03 }} className="flex items-baseline justify-between gap-3 border-t border-edge py-2.5"><span className="text-[13px] text-ink3">{k}</span><b className="text-[17px] font-medium tracking-tight tabular-nums">{v}</b></motion.div>)}</div>}
     <Tabs key={id} id={id} items={items} />
   </>;

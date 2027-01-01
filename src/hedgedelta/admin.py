@@ -50,7 +50,37 @@ def to_postgres() -> int:
     return 0
 
 
+def firebase(argv: list[str]) -> int:
+    """delta-admin firebase API_KEY PROJECT_ID [LOCATION SERVICE CONNECTOR]: logins through Firebase; firebase off: back to delta's own."""
+    import json
+
+    from . import firebase_auth as fb
+
+    if argv == ["off"]:
+        if fb.path().exists():
+            fb.path().replace(fb.path().with_name("firebase.json.off"))
+        out.print("Firebase is off: delta checks every password itself again. Accounts made through Firebase keep their password.")
+        return 0
+    if len(argv) not in (2, 5):
+        print("usage: delta-admin firebase API_KEY PROJECT_ID [LOCATION SERVICE CONNECTOR]\n       delta-admin firebase off\n\n"
+              "API_KEY and PROJECT_ID: Firebase console, Project settings, General. For SQL Connect, for example: us-central1 delta accounts")
+        return 2
+    conf = {"api_key": argv[0], "project_id": argv[1]}
+    if len(argv) == 5:
+        conf["sql_connect"] = {"location": argv[2], "service": argv[3], "connector": argv[4]}
+    fb.path().parent.mkdir(parents=True, exist_ok=True)
+    fb.path().write_text(json.dumps(conf, indent=2), encoding="utf-8")
+    out.print(f"Firebase is on for project {argv[1]}" + (f", SQL Connect {argv[3]}/{argv[4]} in {argv[2]}" if len(argv) == 5 else "") +
+              ". New accounts register through it and must verify their email. root and the accounts from before still log in as they did.")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["firebase"]:
+        return firebase(argv[1:])
+    if argv == ["native"]:  # builds delta's Rust core: the Kalman trend and the Lab's trading engine, many times faster
+        from . import native
+        return 0 if native.build(print) else 1
     if argv == ["setup"]:
         try:
             setup()
@@ -64,7 +94,7 @@ def main(argv: list[str]) -> int:
     if argv == ["accounts-to-postgres"]:
         return to_postgres()
     if len(argv) != 2 or argv[0] != "reset-password":
-        print("usage: delta-admin reset-password ID\n       delta-admin setup\n       delta-admin accounts-to-postgres\n\nSets a new password for a delta account, for example: delta-admin reset-password root")
+        print("usage: delta-admin reset-password ID\n       delta-admin setup\n       delta-admin accounts-to-postgres\n       delta-admin firebase API_KEY PROJECT_ID [LOCATION SERVICE CONNECTOR]\n\nSets a new password for a delta account, for example: delta-admin reset-password root")
         return 0 if argv in (["-h"], ["--help"]) else 2
     try:
         with auth.table() as con:

@@ -79,7 +79,19 @@ def scores(key: str, days, ask):
 
 
 def kalman_slope(x):
-    """The trend now of each column, from a local level and trend model (one noisy measurement a day), over its own swing."""
+    """The trend now of each column, from a local level and trend model (one noisy measurement a day), over its own swing.
+    In Rust when delta's core is built (imc/native.py), else here in numpy; both give the same numbers."""
+    import numpy as np
+
+    from .. import native
+
+    fast = native.kalman_slope(x)
+    if fast is not None:
+        return fast
+    return kalman_slope_numpy(x)
+
+
+def kalman_slope_numpy(x):
     import numpy as np
 
     n, m = x.shape

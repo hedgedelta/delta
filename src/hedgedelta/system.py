@@ -296,3 +296,27 @@ def rest_at_prompt(readline) -> None:
         return get()
 
     con.get, con.rests = rested, True
+
+
+def full_screen() -> None:
+    """Open delta's window as large as the screen, once, as it starts: maximised, so the title bar keeps its minimise and close
+    buttons (F11 in Windows Terminal still gives the whole screen). DELTA_FULLSCREEN=0 leaves the window as it is."""
+    if not WINDOWS or os.environ.get("DELTA_FULLSCREEN", "1") == "0" or not sys.stdin.isatty():
+        return
+    try:
+        import ctypes
+
+        u = ctypes.windll.user32
+        if os.environ.get("WT_SESSION"):
+            hwnd = u.GetForegroundWindow()
+            name = ctypes.create_unicode_buffer(64)
+            u.GetClassNameW(hwnd, name, 64)
+            if name.value != "CASCADIA_HOSTING_WINDOW_CLASS":  # only Windows Terminal's own window, in front
+                return
+        else:
+            hwnd = ctypes.windll.kernel32.GetConsoleWindow()
+        if hwnd and not u.IsZoomed(hwnd):
+            u.ShowWindow(hwnd, 3)  # maximised
+            time.sleep(0.3)  # the window grows before the first screen is drawn to its size
+    except Exception:  # noqa: BLE001  a window that cannot be changed stays as it is
+        pass

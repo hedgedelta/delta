@@ -691,7 +691,8 @@ def check_db() -> None:
 
 
 # --------------------------------------------------------------------------- printing
-FRAME = Box("====\n=  =\n====\n=  =\n====\n====\n=  =\n====\n", ascii=True)  # the border of every table, the way Nik wants it
+FRAME = Box("╭──╮\n│  │\n├──┤\n│  │\n├──┤\n├──┤\n│  │\n╰──╯\n")  # the border of every table: the copper box of the menus (Nik, 1 Jan 2027)
+EDGE, CHALK, QUIET = "#8a6f45", "#f0e2c0", "#b8a888"  # box lines, names, quiet words: as on the menus
 
 
 def spaced(spare: int, columns: int) -> int:
@@ -703,7 +704,7 @@ def framed(gap: int = 3, **more) -> Table:
     """An empty table in a border of = on the screen. Without one in a file or a pipe, where other programs read it."""
     if not out.is_terminal:
         return Table(header_style=f"bold {LIME}", box=None, pad_edge=False, padding=(0, gap, 0, 0), **more)
-    return Table(header_style=f"bold {LIME}", box=FRAME, border_style=LIME, padding=(0, gap - 1, 0, 1), collapse_padding=True, **more)
+    return Table(header_style=f"bold {LIME}", box=FRAME, border_style=EDGE, padding=(0, gap - 1, 0, 1), collapse_padding=True, **more)
 
 
 class Part:
@@ -939,31 +940,40 @@ def grid(cols: list[str], rows: list[tuple], title: str | None = None, narrow: i
 
     def line(r):
         s = (" " * gap).join((" " * (w - cell_len(v)) + v) if n else (v + " " * (w - cell_len(v))) for v, w, n in zip(r, width, num))
-        return f"= {s} =" if edge else s.rstrip()
+        return f"│ {s} │" if edge else s.rstrip()
 
     def plain():
-        yield from top
-        rule = [Text("=" * (sum(width) + gap * (len(cols) - 1) + 4), LIME)] if edge else []
-        yield from rule
-        yield Text.assemble(("=", LIME), line(cols)[1:-1], ("=", LIME), style="bold") if edge else Text(line(cols), "bold")
-        yield from rule
+        if not edge:
+            yield from top
+        wide = sum(width) + gap * (len(cols) - 1) + 4
+        spec["wide"] = wide
+        name = " · ".join(x for x in ((title or "").upper(), spec.get("name", "").upper(), f"{len(rows):,} ROWS" if spec.get("name") else "") if x)
+        if len(name) + 6 > wide:
+            name = spec.get("name", "").upper()
+        head = f"─ {name} " if name and len(name) + 6 <= wide else ""
+        if edge:
+            yield Text.assemble(("╭", EDGE), (head[:2], EDGE), (head[2:-1], f"bold {LIME}"), (head[-1:], EDGE), ("─" * (wide - 2 - len(head)) + "╮", EDGE))
+        yield Text.assemble(("│", EDGE), (line(cols)[1:-1], f"bold {LIME}"), ("│", EDGE)) if edge else Text(line(cols), "bold")
+        if edge:
+            yield Text("├" + "─" * (wide - 2) + "┤", EDGE)
         for i in range(0, len(body), 200):
             part, at = Text("\n".join(map(line, body[i:i + 200]))), 0
             for r in body[i:i + 200] if paint or edge else ():
                 size = len(line(r))
                 if edge:
-                    part.stylize(LIME, at, at + 1)
-                    part.stylize(LIME, at + size - 1, at + size)
+                    part.stylize(EDGE, at, at + 1)
+                    part.stylize(EDGE, at + size - 1, at + size)
                 for k, c in enumerate(cols):
                     if paint and c in paint:  # where this cell starts: the columns before it, each with its gap
                         start = at + (2 if edge else 0) + sum(len(v) + w - cell_len(v) + gap for v, w in zip(r[:k], width)) + (width[k] - cell_len(r[k]) if num[k] else 0)
                         part.stylize(paint[c](r[k]), start, start + len(r[k]))
                 at += size + 1
             yield part
-        yield from rule
+        if edge:
+            yield Text("╰" + "─" * (wide - 2) + "╯", EDGE)
 
     if sum(width) <= room or not out.is_terminal:
-        return len(top) + (3 if edge else 1), _known(spec, plain())
+        return 3 if edge else len(top) + 1, _known(spec, plain())
     least = [w if n or w <= narrow or c in ("Deal", "Date") else max(narrow, cell_len(c)) for w, n, c in zip(width, num, cols)]
     if sum(least) <= room:
         while sum(width) > room:  # take from the widest text column
@@ -1021,23 +1031,58 @@ def _known(spec: dict, parts):
     part is shown. A table of more than one row gets its name above it, for SQL."""
     global SORTABLE, HERE
     first = True
+    many = len(spec["rows"]) > 1
+    if many and not spec.get("name"):  # its name first, for the top edge of its box
+        spec["name"] = f"t{(SHOWN[-1]['n'] if SHOWN else 0) + 1}"
+        spec["n"] = int(spec["name"][1:])
     for x in parts:
-        if first and len(spec["rows"]) > 1:
+        if first and many:
             SORTABLE, first = spec, False
             if not spec.get("answer"):
                 HERE = spec
-            if not spec.get("name"):
-                spec["name"] = f"t{(SHOWN[-1]['n'] if SHOWN else 0) + 1}"
-                spec["n"] = int(spec["name"][1:])
+            if spec not in SHOWN:
                 SHOWN.append(spec)
                 del SHOWN[:-30]
-            label = Text.assemble((f"Table {spec['name']}", f"bold {LIME}"), (f"  {len(spec['rows']):,} rows. " + (
-                f"Ask it in SQL: select * from {spec['name']} where ..., or from here" if not spec.get("answer") else
-                f"The answer; ask it again as {spec['name']}. here is still {HERE['name'] if HERE else 'the table before'}."), "dim"))
-            spec["ids"].add(id(label))
-            yield label
         spec["ids"].add(id(x))
         yield x
+    if many:
+        box = sql_box(spec)
+        for x in box:
+            spec["ids"].add(id(x))
+            yield x
+
+
+def sql_box(spec: dict) -> list[Text]:
+    """Under every table, a box with the query that shows it again: select * from t3. ↑ at the prompt brings it back to change and run
+    (Nik, 1 Jan 2027: "one box below every page for sql with default view of the table")."""
+    query = f"select * from {spec['name']}"
+    remember_query(query)
+    if not out.is_terminal:
+        return [Text(f"SQL: {query}   (here is {HERE['name'] if HERE else spec['name']})")]
+    wide = min(out.width, max(spec.get("wide") or 0, 90))
+    inner = wide - 4
+    cols = ", ".join(re.sub(r"\s+", " ", c).strip() for c in spec["cols"])
+    said = [Text.assemble(("sql> ", f"bold {LIME}"), (query, f"bold {CHALK}"), ("  ▏", LIME))]
+    about = (f"The answer; here is still {HERE['name']}." if spec.get("answer") and HERE and HERE is not spec else f"here = {spec['name']}") + f" · {len(spec['cols'])} columns: {cols}"
+    tips = "↑ brings this query back to change and run · sql: SQL mode on every table here and the database"
+    import textwrap
+
+    for words in (about, tips):
+        said += [Text(x, QUIET) for x in textwrap.wrap(words, inner) or [""]]
+    top = Text.assemble(("╭─ ", EDGE), ("SQL", f"bold {LIME}"), (" " + "─" * (wide - 8) + "╮", EDGE))
+    body = [Text.assemble(("│ ", EDGE), x, (" " * max(0, inner - x.cell_len) + " │", EDGE)) for x in said]
+    return [top, *body, Text("╰" + "─" * (wide - 2) + "╯", EDGE)]
+
+
+def remember_query(query: str) -> None:
+    """The query into the history of the line editor, so ↑ brings it back; nothing where there is no line editor."""
+    try:
+        import readline
+
+        if readline.get_current_history_length() == 0 or readline.get_history_item(readline.get_current_history_length()) != query:
+            readline.add_history(query)
+    except Exception:  # no readline, or one without a history
+        pass
 
 
 def page_tables() -> list[tuple[str, int, list[str]]]:
@@ -1252,7 +1297,7 @@ def run_query(sql: str, csv: str | None, limit: int | None, force: bool = False)
         return
     out.print("No rows.")
     if re.search(r"\b(ticks|bars_1s)\b", sql, re.I):
-        note("ticks and bars_1s are filled while Live stock price (22) is open and the market trades.")
+        note("ticks and bars_1s are filled while Live market (22) is open and the market trades.")
     for t in empty:
         step = STEP_OF.get(t, "financials")
         log = parse_log(read_log())
@@ -1764,6 +1809,7 @@ def cmd_company(a) -> None:
         stories = headlines.join(headlines.tidy(res.rows, {t: name})[0], press.of_company(data(), t, datetime.combine(since(30), datetime.min.time())), {t: name})[:5]
         res.rows = res.rows or stories
         yield from section("Latest 5 headlines", res, "None in the last 30 days.", items([(s.at, s.source, s.title, s.link) for s in stories], links=False))
+        yield from model_ranks(t)
         yield Text("\nAll of them: " + ", ".join(f"{x} {t}" for x in (("deals", "news") if why else ("filings", "deals", "news"))) + ". open 1 opens number 1 in your browser.", "dim")
 
     def reports(fs):
@@ -1774,6 +1820,20 @@ def cmd_company(a) -> None:
         yield from section("Latest 5 filings", res, "None in the last 30 days.", items([(r[0], *r[2:]) for r in res.rows]))
 
     emit(parts())
+
+
+def model_ranks(t: str):
+    """What each model deployed from the research notebook says of this share: its place out of 100 (Nik, 1 Jan 2027)."""
+    try:
+        from .research.lab import notebook
+
+        ranks = notebook.ranks_of(data(), t)
+    except Exception:  # noqa: BLE001  the notebook's libraries are not needed for the rest of delta
+        return
+    if ranks:
+        yield Text("\nDeployed models", f"bold {LIME}")
+        for r in ranks:
+            yield Text.assemble(("  " + r["name"], CHALK), (f"   {r['place']} of 100", f"bold {LIME}"), (f"   month {r['month']}" + (f", tested rank correlation {r['ic']:.3f}" if r.get("ic") is not None else "") + ". A ranking, not advice.", QUIET))
 
 
 def day(s: str) -> date:
@@ -1794,6 +1854,7 @@ def cmd_price(a) -> None:
         if ex not in have:
             raise Stop(f"No {ex} prices for {t}" + (f"; try --exchange {have[0]}." if have else " yet."))
         price = "adj_close, total_return_close, close, adj_factor, adj_volume" if a.adjusted else "open, high, low, close, volume, deliv_pct"
+        traded = ('' if a.adjusted else ', ROUND(turnover / 1e7, 2) AS "value ₹ cr", ROUND(turnover / NULLIF(volume, 0), 2) AS "avg price ₹", trades')  # what changed hands, and the average price paid per share
         where, params = "ticker = ? AND exchange = ?", [t, ex]
         for op, v in ((">=", a.start), ("<=", a.end)):
             if v:
@@ -1805,7 +1866,7 @@ def cmd_price(a) -> None:
             save(con, f"SELECT ticker, exchange, date, {price}, {TIMES} FROM {with_times('daily_prices_adjusted')} WHERE {where} ORDER BY date", params, p)
             return
         limit = f" LIMIT {int(a.rows)}" if a.rows else ""
-        cur = con.execute(f"SELECT date, {price} FROM daily_prices_adjusted WHERE {where} ORDER BY date DESC{limit}", params)
+        cur = con.execute(f"SELECT date, {price}{traded} FROM daily_prices_adjusted WHERE {where} ORDER BY date DESC{limit}", params)
         cols, rows = [d[0] for d in cur.description], cur.fetchall()
     if not rows:
         raise Stop("No prices in that period.")
@@ -2158,7 +2219,16 @@ def status_view() -> Group:
     busy = [Text("An update is running now.", LIME)] if update_running() else []
     gap = Text("")
     packs, net = packs_view(now), gnn_view()
-    return Group(download_view(now), gap, *([packs, gap] if packs else []), *([net, gap] if net else []), schedule_table(now), *busy, gap, updates_view(), gap, db_view(), gap, Text("This computer", "bold"), mac)
+    return Group(download_view(now), gap, *([packs, gap] if packs else []), *([net, gap] if net else []), schedule_table(now), *busy, gap, updates_view(), gap, db_view(), gap, *_services(), Text("This computer", "bold"), mac)
+
+
+def _services() -> list:
+    """The optional services (PostgreSQL, Qdrant, Neo4j, Kafka), each up or down; never an error."""
+    try:
+        from . import services
+        return [*services.lines(), Text("")]
+    except Exception:
+        return []
 
 
 def cmd_info(a) -> None:
@@ -2195,7 +2265,7 @@ def cmd_paths(a) -> None:
         t.add_row(name, str(where), Text(note, "dim"))
     out.print(t)
     hosts = sites()
-    out.print(Text(f"\nWebsites delta reads from ({len(hosts)}), besides the NSE and BSE clients and Yahoo Finance for live prices:", "bold"))
+    out.print(Text(f"\nWebsites delta reads from ({len(hosts)}), besides the NSE and BSE clients and the live price feed:", "bold"))
     out.print(", ".join(hosts))
 
 
@@ -2389,6 +2459,10 @@ def parser() -> argparse.ArgumentParser:
             s.add_argument("--kind", type=str.upper, choices=["CE", "PE"], help="calls (CE) or puts (PE)")
             s.add_argument("--strike", type=float)
         dates(s)
+    from . import indices as _indices
+
+    add("indices", _indices.show, "Indian indices and how each did (returns, swing, falls, trend), one in full, side by side, or your own").add_argument(
+        "words", nargs="*", help="leave out for all; a group (broad, sectors, themes, strategies, bonds, mine); an index; compare A, B; make; delete NAME")
     s = add("index", markets.index, "All indices, or the history of one with P/E")
     s.add_argument("name", nargs="*", help="for example nifty 50; leave out for the list")
     s.add_argument("--rows", type=int, help="show only the latest N days")
@@ -2431,6 +2505,28 @@ def parser() -> argparse.ArgumentParser:
     from . import market_sectors as _sectors
     from . import upcoming as _upcoming
 
+    from . import candles as _candles
+
+    cd = add("candles", _candles.show, "Live market: one share's candle chart in the terminal, from the session so far and then each live price as it comes")
+    cd.add_argument("ticker", nargs="+", help="ticker or name, such as TCS")
+    cd.add_argument("--every", choices=list(_candles.EVERY), default="1m", help="minutes a candle: 1m, 5m or 15m")
+    cd.add_argument("--vs", nargs="+", metavar="WHAT", help="a line to compare with: an index (nifty, bank, it), another share, or portfolio NAME")
+    from . import valuation as _val
+    va = add("value", _val.show, "Value a company by discounted cash flow, computed in Python from its filings, with the sources, assumptions and formulas shown")
+    va.add_argument("ticker", nargs="+", help="ticker or name, such as TCS")
+    va.add_argument("--growth", type=float, help="free cash flow growth, % a year (default 8)")
+    va.add_argument("--terminal-growth", type=float, help="growth after the projected years, % a year (default 5)")
+    va.add_argument("--beta", type=float, help="beta (default 1.0)")
+    va.add_argument("--wacc", type=float, help="use this discount rate, %, instead of working it out")
+    va.add_argument("--years", type=int, help="years projected (default 5)")
+    va.add_argument("--on", help="as known on this date, YYYY-MM-DD: only filings filed by then")
+    from .connectors import screen as _macro
+    mc = add("macro", lambda a: _macro.show(" ".join(a.country), a.fresh), "A country's yearly figures from the World Bank: growth, inflation, debt, trade, rupee, reserves")
+    mc.add_argument("country", nargs="*", default=["india"], help="india (default), us, china, uk, japan, world, or a three-letter code")
+    mc.add_argument("--fresh", action="store_true", help="fetch again now")
+    from . import workspace as _ws
+    wsp = add("ws", lambda a: _ws.show(" ".join(a.words)), "Workspaces: whole-screen views of panels, such as ws markets, ws research TCS, ws economics us")
+    wsp.add_argument("words", nargs="*", help="the workspace and what it is about; nothing for the list")
     from . import hft as _hft
 
     h = add("hft", _hft.run, "HFT terminal: NSE's live order book of one share second by second, short-term strategies from the papers trading it with dummy money, latency and queue position, and replays")

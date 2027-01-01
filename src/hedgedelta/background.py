@@ -19,7 +19,7 @@ def _gb(n: int) -> str:
 _seen: dict[str, list] = {}  # a piece of work: [(time, amount done), ...] over the last minutes, for its speed
 
 
-def left(what: str, have: float, want: float) -> str:
+def left(what: str, have: float, want: float, each: float | None = None) -> str:
     """A bar and the time left, from how fast it went over the last few minutes: ▰▰▰▰▰▰▱▱▱▱ 61% · about 4 min left."""
     pct = max(0.0, min(0.99, have / want)) if want else 0.0
     bar = "▰" * round(pct * 10) + "▱" * (10 - round(pct * 10))
@@ -29,12 +29,20 @@ def left(what: str, have: float, want: float) -> str:
         s.append((t, have))
     while len(s) > 2 and t - s[0][0] > 300:  # the last five minutes
         s.pop(0)
-    eta = ""
+    eta, secs = "", None
     if len(s) >= 2 and s[-1][1] > s[0][1] and s[-1][0] > s[0][0]:
         rate = (s[-1][1] - s[0][1]) / (s[-1][0] - s[0][0])
         secs = max(0.0, want - have) / rate
+    elif each:  # no progress seen yet: the time one step has taken so far, or is expected to take
+        secs = max(0.0, want - have) * each
+    if s and have < want and t - s[-1][0] > 180:  # nothing more for a while: an old speed would promise an end that is not coming
+        secs, eta = None, f" · busy, no change for {round((t - s[-1][0]) / 60)} min"
+    if secs is not None:
         eta = " · under a minute left" if secs < 60 else f" · about {round(secs / 60)} min left" if secs < 5400 else f" · about {secs / 3600:.1f} h left"
-    return f"{bar} {round(pct * 100)}%{eta}"
+    # No time left: the speed of a download or a rebuild changes too much for a guess to be right (Nik, 31 Dec 2026).
+    if have <= 0:  # nothing done yet: a turning circle, not an empty bar at 0%
+        return "◐◓◑◒"[int(t) % 4] + " starting"
+    return f"{bar} {round(pct * 100)}%"
 
 
 def now() -> list[str]:
@@ -78,8 +86,8 @@ def now() -> list[str]:
             from .extra import TASKS
             what = {x[1]: x[2] for x in TASKS}.get(st.get("task") or "") or st.get("now") or "more data"  # the task's own name, not the step it is on
             task = (st.get("tasks") or {}).get(st.get("task") or "", {})
-            far = f" {left(what, task['done'], task['total'])} ({task['done']} of {task['total']})" if task.get("total") and task["done"] < task["total"] else ""
-            lines.append(f"{what if what.split()[0] in ('Loading', 'Waiting', 'Catching') else 'Downloading ' + what[:1].lower() + what[1:]}{far}")
+            far = f" {left(what, task['done'], task['total'], task.get('secs'))} ({task['done']} of {task['total']})" if task.get("total") and task["done"] < task["total"] else ""
+            lines.append(f"{what if what.split()[0] in ('Loading', 'Waiting', 'Catching') else 'Downloading ' + (what if what[1:2].isupper() else what[:1].lower() + what[1:])}{far}")
         if system.held(cache / "bse.lock"):
             lines.append("Downloading from BSE")
     except Exception:  # noqa: BLE001

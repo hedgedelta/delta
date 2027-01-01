@@ -337,7 +337,15 @@ class NotYet(Exception):
 
 
 def handler(desk: Desk, secret: str, port: int):
-    page = (Path(__file__).parent / "page.html").read_bytes()
+    built = Path(__file__).parent / "page.html"
+    kept_page = {"at": None, "bytes": b""}
+
+    def page_now() -> bytes:
+        """The page, read again when it was built again, so a new build shows without starting the program again."""
+        at = built.stat().st_mtime
+        if kept_page["at"] != at:
+            kept_page.update(at=at, bytes=built.read_bytes())
+        return kept_page["bytes"]
     hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
@@ -386,7 +394,7 @@ def handler(desk: Desk, secret: str, port: int):
                     log.info("start: %s", e)
                     here = "{}"
                 here = here.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")  # no story can end the script
-                return self.send(200, page.replace(b'<div id="app"></div>', b'<div id="app"></div><script>window.START=' + here.encode() + b"</script>", 1), "text/html") or desk.sent.set()
+                return self.send(200, page_now().replace(b'<div id="app"></div>', b'<div id="app"></div><script>window.START=' + here.encode() + b"</script>", 1), "text/html") or desk.sent.set()
             if u.path not in ("state", "quote"):
                 desk.clicked = time.time()
             try:
@@ -408,6 +416,20 @@ def handler(desk: Desk, secret: str, port: int):
                 return desk.state()
             if path == "lab":
                 return service.start(desk.root)
+            if path.startswith("nb"):  # the research notebook
+                from .lab import notebook
+
+                user = who(desk.root, self.headers.get("X-Who"))
+                if path == "nb":
+                    return notebook.start(desk.root, user)
+                if path == "nb/file":
+                    return notebook.load(desk.root, user, str(q["name"])[:60])
+                if path == "nb/table":
+                    return notebook.preview(desk.root, str(q["name"])[:80])
+                if path == "nb/deployed":
+                    return notebook.deployed(desk.root)
+                if path == "nb/ranks":
+                    return notebook.ranks_of(desk.root, str(q["ticker"])[:40])
             if path in ("model", "model/file"):
                 from .lab import model
 
@@ -427,10 +449,23 @@ def handler(desk: Desk, secret: str, port: int):
                 P = papers.folder(desk.root)
                 return cache.get(desk.root, f"papers|{qq}|{idea}", cache.stamp(P / "papers.json", P / "tested.json", P / "machine.json"),
                                  lambda: papers.overview(desk.root, qq, idea), disk=not qq, stale=not qq)
+            if path == "market/heat":
+                from . import optimise
+
+                return optimise.heat(desk.root)
+            if path == "optimise":
+                from . import optimise
+
+                return optimise.for_page(desk.root, who(desk.root, self.headers.get("X-Who")), str(q.get("name", ""))[:40], str(q.get("tickers", ""))[:600],
+                                         str(q.get("risk", "medium"))[:10], str(q.get("axes", ""))[:60])
             if path.startswith("folio/"):
                 from . import folio
 
                 user = who(desk.root, self.headers.get("X-Who"))
+                if path == "folio/overview":
+                    from . import personal
+
+                    return personal.overview(desk.root, user)
                 if path == "folio/mine":
                     return {"user": user, "list": folio.mine(desk.root, user) if user else []}
                 if path == "folio/moved":
@@ -494,6 +529,10 @@ def handler(desk: Desk, secret: str, port: int):
                 return desk.pulls()
             if path == "tested":
                 return forecast.of(desk.root)
+            if path == "atlas":  # the whole market as one map (in place of the globe)
+                from . import atlas
+
+                return atlas.atlas(g, desk.root, max(60, min(int(q.get("most", 420)), 1500)), str(q.get("sector", ""))[:80], str(q.get("kinds", ""))[:120])
             i = int(q["id"])
             if not 0 <= i < len(g.nodes):
                 raise ValueError("no such entry")
@@ -510,6 +549,8 @@ def handler(desk: Desk, secret: str, port: int):
                 return tone.of(g, g.nodes[i][3], desk.since, wait=False) if g.nodes[i][1] == "company" else None
             if path == "forecast":
                 return forecast.of(desk.root, g.nodes[i][3]) if g.nodes[i][1] == "company" else None
+            if path == "bench":
+                return figures.bench(desk.root, str(q.get("name", "")))
             if path == "chart":
                 return figures.chart(desk.root, g.nodes[i][3]) if g.nodes[i][1] == "company" else []
             if path == "quote":
@@ -521,7 +562,7 @@ def handler(desk: Desk, secret: str, port: int):
         def do_POST(self):  # noqa: N802
             path = self.allowed()
             size = int(self.headers.get("Content-Length") or 0)
-            if path is None or size > (400_000 if path in ("test", "save", "model/run", "model/save") else 20_000) or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            if path is None or size > (2_000_000 if path in ("test", "save", "model/run", "model/save", "nb/run", "nb/save") else 20_000) or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                 self.close_connection = True
                 return self.send(404, b"{}")
             desk.seen = time.time()
@@ -537,6 +578,18 @@ def handler(desk: Desk, secret: str, port: int):
                     return self.json(service.save(desk.root, str(x["name"]), str(x["code"])))
                 if path == "ask":
                     return self.ask(str(x["q"])[:600], bool(x.get("deep")))
+                if path.startswith("nb/"):
+                    from .lab import notebook
+
+                    user = who(desk.root, self.headers.get("X-Who"))
+                    if path == "nb/run":
+                        return self.stream(lambda say, gone: notebook.run(desk.root, user, str(x["code"]), say, gone.is_set))
+                    if path == "nb/stop":
+                        return self.json(notebook.stop(user))
+                    if path == "nb/restart":
+                        return self.json(notebook.restart(desk.root, user))
+                    if path == "nb/save":
+                        return self.json(notebook.save(desk.root, user, str(x["name"]), list(x["cells"])))
                 if path.startswith("model/"):
                     from .lab import model
 
@@ -550,7 +603,10 @@ def handler(desk: Desk, secret: str, port: int):
                 if path in ("folio/save", "folio/delete"):
                     from . import folio
 
+                    from . import personal
+
                     user = who(desk.root, self.headers.get("X-Who"))
+                    personal.forget(user)  # Personal portfolio shows the change at once
                     return self.json(folio.save(desk.root, user, x) if path == "folio/save" else folio.delete(desk.root, user, str(x["name"])[:40]))
                 if path == "dig":
                     return self.json(desk.dig(int(x["id"])))
@@ -662,7 +718,7 @@ def ticket(root: Path, user: str) -> str:
     return tok
 
 
-RUNS_CODE = {"test", "save", "model/run", "model/save"}  # code typed in the page runs on this computer: root's alone
+RUNS_CODE = {"test", "save", "model/run", "model/save", "nb/run", "nb/stop", "nb/restart", "nb/save"}  # code typed in the page runs on this computer: root's alone
 
 
 def is_root(user: str | None) -> bool:

@@ -171,7 +171,7 @@ def command_in(s: str) -> str | None:
 numbers = app.numbers
 
 
-def choose(*options: str, keys: list[str] = (), groups: list[tuple[str, int]] = (), several: bool = False) -> int | list[int]:
+def choose(*options: str, keys: list[str] = (), groups: list[tuple[str, int]] = (), several: bool = False, title: str = "") -> int | list[int]:
     """The number of one option. `groups`: headings, and how many options stand below each. With several, a list of the numbers:
     1,2,4 or 1-3 picks more than one."""
     State.chose = True
@@ -182,7 +182,7 @@ def choose(*options: str, keys: list[str] = (), groups: list[tuple[str, int]] = 
         items = items[n:]
     if groups:
         out.print()
-    for x in columns.menu(parts):
+    for x in boxed_fit(title or ("Choose" if not groups else "Choose"), columns.menu(parts)):  # as the main menu: in a copper box (Nik, 1 Jan 2027)
         out.print(x)
 
     low = [k.lower() for k in keys]  # the ticker itself is an answer too
@@ -260,6 +260,11 @@ def pick_company(text: str, adding: bool = False) -> str | None:
             out.print(Text(f"  {why}", "#d8c39a"))
             if not near:
                 return ""
+    if not hits and (people := investors_named(text)):  # not a company, but someone who trades: say so (Nik, 1 Jan 2027)
+        out.print(Text.assemble(("  Investors with that name: ", "#d8c39a"), ", ".join(f"{n} ({num(d)} deals)" for n, d, _ in people[:3]),
+                                (f". Type 25 {text} to see them.", "#d8c39a")), soft_wrap=True)
+        if not near:
+            return ""
     if near:
         out.print(Text(f"  There is no company '{text}'. Suggestions, or q to go back:", "#d8c39a"))
     elif len(hits) > MANY:
@@ -285,6 +290,18 @@ def pick_company(text: str, adding: bool = False) -> str | None:
     return open_it(*shown[first - 1][:2], adding)
 
 
+def investors_named(text: str) -> list:
+    """Investors in the deals whose name has these words, most deals first; [] when there is none or the deals cannot be read."""
+    if len(text.strip()) < 3:
+        return []
+    try:
+        from . import investor as them
+
+        return sorted(them.search(text, app.ALL, them.places(app.ALL)[0]), key=lambda x: -x[1])
+    except Exception:
+        return []
+
+
 def portfolio_shares(most: int = 24) -> list[str]:
     """The shares in the user's portfolios, numbered on screen, so any tab that asks for a company offers them."""
     try:
@@ -294,7 +311,17 @@ def portfolio_shares(most: int = 24) -> list[str]:
         return []
     shares = list(held)[:most]
     if shares:
-        out.print(Text.assemble(("  From your portfolios: ", "dim"), *[x for i, t in enumerate(shares, 1) for x in ((f"{i} ", "#d8c39a"), (f"{t}  ", ""))]), soft_wrap=True)
+        inner = max(20, min(app.out.width, 160) - 4)
+        lines, ln = [], Text()
+        for i, t_ in enumerate(shares, 1):
+            bit = Text.assemble((f"{i:>2} ", f"bold {app.LIME}"), (f"{t_}   ", CHALK))
+            if len(ln) + len(bit) > inner and len(ln):
+                lines.append(ln)
+                ln = Text()
+            ln.append_text(bit)
+        lines.append(ln)
+        for x in boxed_fit("From your portfolios", lines):
+            out.print(x)
     return shares
 
 
@@ -602,12 +629,38 @@ def m_feed(t=None):
 
 
 def m_live(t=None):
-    return ["live", t or ask_company()]
+    """Number 22, with what 74 did (Nik, 1 Jan 2027: one place for one thing): the live candles, or the price on both exchanges."""
+    n = choose("Candle chart, live, with averages and a line to compare", "Price on NSE and BSE now")
+    return market_tab(t or "") if n == 1 else ["live", t or ask_company()]
+
+
+def m_investor(t=None):
+    """Number 25, with 29 and 30: an investor's deals in total, each trade, or day by day."""
+    n = choose("All their deals, in total", "Each trade, newest first", "Day by day, with the stock price")
+    return investor(cmd=("investor", "trades", "daily")[n - 1])
+
+
+def m_news_all(t=None):
+    """Number 7, with 21: a company's headlines, or the live feed and the news table."""
+    n = choose("Headlines" + (f" of {t}" if t else " of a company"), "Live feed, news table, sources")
+    return m_news(t) if n == 1 else m_feed(t)
+
+
+def m_results_all(t=None):
+    """Number 26, with 8: results by quarter and year, or the statements."""
+    n = choose("Results, by quarter and year", "Statements: income, balance sheet, cash flow")
+    return m_one("results")(t) if n == 1 else m_statements(t)
+
+
+def m_filings_all(t=None):
+    """Number 6, with 27: every kind of filing by section, or the filings in short."""
+    n = choose("Every kind, by section", "Filings in short, a line or two each")
+    return m_papers(t) if n == 1 else m_summary(t)
 
 
 def m_download(t=None):
-    n = choose("Start or resume", "Pause", "Follow the log", "Start or resume", "Pause", groups=[("Full download", 3), ("Only BSE data, also at the same time", 2)])
-    return ["download", ("start", "pause", "log", "bse", "bse-stop")[n - 1]]
+    n = choose("Start or resume", "Pause", "Follow the log", "Start or resume", "Pause", "What is downloading now", groups=[("Full download", 3), ("Only BSE data, also at the same time", 2), ("Number 24", 1)])
+    return ["downloads"] if n == 6 else ["download", ("start", "pause", "log", "bse", "bse-stop")[n - 1]]
 
 
 def m_updates(t=None):
@@ -687,6 +740,38 @@ def hft(text: str = "") -> list[str] | None:
     return ["hft", *text.split()]
 
 
+def market_tab(text: str = "") -> list[str] | None:
+    """Number 74: the live market, a share's candles, in a tab of its own; in this window where there are no tabs."""
+    text = text or State.ticker or ask("Share or index (TCS, nifty 50, bank nifty, nifty it, sensex)")
+    if not text:
+        return None
+    if system.WINDOWS:
+        open_tab(f"candles {text}".strip(), said="The live market opens in a tab of its own.")
+        return None
+    return ["candles", *text.split()]
+
+
+def m_indices(t=None) -> list[str] | None:
+    """Number 76: the Indian indices and how each did, one in full, a chart, side by side, or an index of your own."""
+    n = choose("All Indian indices, by group, with how each did", "One index in full: returns, swing, falls, every month",
+               "Chart of one index (candles, averages, a line to compare)", "Side by side: two indices or more", "Make your own index",
+               "Your own indices", title="Indices")
+    if n == 1:
+        return ["indices"]
+    if n == 2:
+        s = ask("Index (nifty 50, sensex, bank nifty, nifty it, bankex, or one of yours)", "")
+        return ["indices", *s.split()] if s else None
+    if n == 3:
+        s = ask("Index (nifty 50, nifty it, bank nifty, sensex, or my NAME)", "")
+        return market_tab(s) if s else None
+    if n == 4:
+        s = ask("Indices, with commas (nifty 50, nifty it, my banks)", "")
+        return ["indices", "compare", *s.split()] if s else None
+    if n == 5:
+        return ["indices", "make"]
+    return ["indices", "mine"]
+
+
 def blockages(text: str = "") -> list[str] | None:
     """Blockage routes, in a tab of its own; in this window where there are no tabs."""
     if system.WINDOWS:
@@ -739,6 +824,20 @@ def transport(text: str = "") -> list[str] | None:
     return None
 
 
+def trade(module: str, name: str, takes_text: bool = False):
+    """A screen of the trading side (imc/ats), shown in this window; it returns to the menu after."""
+    def run(t=None):
+        from importlib import import_module
+
+        fn = getattr(import_module(f".ats.{module}", __package__), name)
+        try:
+            fn(t or "") if takes_text else fn()
+        except Stop as e:
+            out.print(Text(str(e), "#d8c39a"))
+        return None
+    return run
+
+
 ROOT, USER = ("root",), ("user",)
 BOTH = ROOT + USER
 # number: (command, name, what it asks, whose it is, also in the menu of a company?). A number means the same in every menu and for everyone
@@ -750,8 +849,8 @@ MENU = {
         (3, "company", "Profile", m_one("company"), BOTH, True),
         (4, "price", "Prices", m_price, BOTH, True),
         (5, "deals", "Deals", m_deals, BOTH, True),
-        (6, "filings", "Corporate filings", m_papers, BOTH, True),
-        (7, "news", "News", m_news, BOTH, True),
+        (6, "filings", "Corporate filings", m_filings_all, BOTH, True),
+        (7, "news", "News", m_news_all, BOTH, True),
         (8, "results", "Results", m_one("results"), BOTH, True),
         (9, "shareholding", "Shareholding", m_one("shareholding"), BOTH, True),
         (10, "actions", "Dividends and splits", m_one("actions"), BOTH, True),
@@ -762,34 +861,77 @@ MENU = {
         (15, "add", "Add a company", m_add, USER, False),
         (16, "remove", "Remove a company", m_remove, USER, False),
         (17, "sql", "Run SQL", m_sql, ROOT, True),
-        (18, "download", "Download", m_download, ROOT, False),
+        (18, "download", "Downloads", m_download, ROOT, False),
         (19, "update", "Updates and schedule", m_updates, ROOT, False),
         (20, "refresh", "Refresh database", lambda t=None: ["refresh"], ROOT, False),
         (21, "newsfeed", "News feed", m_feed, BOTH, True),
-        (22, "live", "Live stock price", m_live, BOTH, True),
+        (22, "live", "Live market", m_live, BOTH, True),
         (23, "bse", "Insiders and ratings", m_bse, BOTH, True),
         (24, "downloads", "Current downloads", lambda t=None: ["downloads"], ROOT, False),
-        (25, "investor", "Investor", lambda t=None: investor(), BOTH, True),
-        (26, "financials", "Financials", m_statements, BOTH, True),
+        (25, "investor", "Investor", m_investor, BOTH, True),
+        (26, "financials", "Results and financials", m_results_all, BOTH, True),
         (27, "summary", "Filings in short", m_summary, BOTH, True),
         (28, "infra", "Infrastructure", lambda t=None: ["infra", *([State.name] if t and State.name else [])], BOTH, True),
         (29, "trades", "Investor, each trade", lambda t=None: investor(cmd="trades"), BOTH, True),
         (30, "daily", "Investor, day by day", lambda t=None: investor(cmd="daily"), BOTH, True),
         (31, "research", "HedgeDelta Research", lambda t=None: ["research", *([State.name] if t and State.name else [])], ROOT, True),
-        (32, "transport", "Transport", lambda t=None: transport(), ROOT, False),
+        (32, "transport", "Satellite: ports & routes", lambda t=None: transport(), ROOT, False),
         (33, "upcoming", "Upcoming IPO and FPO", lambda t=None: upcoming(), BOTH, False),
         (37, "sectors", "Sectors", lambda t=None: sectors(), BOTH, False),
         (34, "institutions", "Institutions", lambda t=None: institutions(), BOTH, False),
         (35, "investments", "Investments", m_one("investments"), BOTH, True),
         (36, "portfolio", "Portfolio", m_portfolio, BOTH, True),
-        (38, "hft", "HFT terminal", lambda t=None: hft(t or ""), BOTH, True)]},
+        (38, "hft", "Microstructure / Depth", lambda t=None: hft(t or ""), BOTH, True),  # the L2/depth viewer hook; no execution engine runs here
+        # The trading side, 39 to 61 (imc/ats): honest status screens until an OMS, a feed and a broker are configured. Nothing here sends an order.
+        (39, "ticket", "Order ticket / Blotter", trade("oms_ems", "order_ticket"), ROOT, False),
+        (40, "orders", "Active orders / Fills", trade("oms_ems", "active_orders"), ROOT, False),
+        (41, "algos", "Exec algos (TWAP/VWAP)", trade("oms_ems", "exec_algos"), ROOT, False),
+        (42, "broker", "Broker / FIX connections", trade("oms_ems", "broker"), ROOT, False),
+        (43, "secmaster", "Security master & PIT", trade("oms_ems", "security_master", True), ROOT, True),
+        (44, "curves", "Yield curve / VIX / SLBM", trade("oms_ems", "curves", True), ROOT, True),
+        (45, "runner", "Strategy runner", trade("strategy_backtest", "runner"), ROOT, False),
+        (46, "backtest", "Backtest & replay", trade("strategy_backtest", "backtest"), ROOT, False),
+        (47, "costs", "Cost / STT / Margin sim", trade("strategy_backtest", "costs", True), BOTH, False),
+        (48, "mock", "Paper trade / Mock session", trade("strategy_backtest", "paper"), ROOT, False),
+        (49, "factors", "Factor & signal library", trade("strategy_backtest", "factors"), ROOT, False),
+        (50, "limits", "Pre-trade limits & caps", trade("risk_compliance", "limits"), ROOT, False),
+        (51, "otr", "OTR & rate monitor", trade("risk_compliance", "otr"), ROOT, False),
+        (52, "greeks", "Greeks, VaR & exposure", trade("risk_compliance", "greeks"), ROOT, False),
+        (53, "surveillance", "ASM / GSM / F&O ban check", trade("risk_compliance", "surveillance"), ROOT, False),
+        (54, "algoid", "Algo-ID / Static IP / Auth", trade("risk_compliance", "identity"), ROOT, False),
+        (55, "kill", "Kill switch", trade("risk_compliance", "kill"), ROOT, False),
+        (56, "positions", "Positions & live PnL", trade("post_trade_ops", "positions"), ROOT, False),
+        (57, "recon", "EOD reconciliation", trade("post_trade_ops", "recon"), ROOT, False),
+        (58, "nav", "NAV, fees & tax lots", trade("post_trade_ops", "nav"), ROOT, False),
+        (59, "tca", "TCA & slippage report", trade("post_trade_ops", "tca"), ROOT, False),
+        (60, "audit", "Audit log & alerts", trade("post_trade_ops", "audit"), ROOT, False),
+        (61, "health", "Latency & health telemetry", trade("post_trade_ops", "health"), ROOT, False),
+        (74, "candles", "Live market (candles)", lambda t=None: market_tab(t or ""), BOTH, True),
+        (76, "index", "Indices: how each did, charts, your own", m_indices, BOTH, False),
+        (77, "blockages", "Blockage routes", lambda t=None: blockages(), BOTH, False),
+        (78, "weather", "Weather", lambda t=None: m_weather(), BOTH, False),
+        (79, "optdesk", "Options desk", lambda t=None: optdesk(), BOTH, False),
+        (75, "ws", "Workspaces", lambda t=None: ["ws", *(["research", t] if t else [])], BOTH, True),
+        # every kind of investment, the usual list, each where delta has it
+        (62, "stocks", "Stocks", lambda t=None: sectors(), BOTH, False),
+        (63, "commodities", "Commodities", lambda t=None: sectors("commodities"), BOTH, False),
+        (64, "upcoming", "IPOs", lambda t=None: upcoming(), BOTH, False),
+        (65, "fno", "F&O", m_options, BOTH, True),
+        (66, "bonds", "Bonds", lambda t=None: sectors("bonds"), BOTH, False),
+        (67, "funds", "Mutual funds", lambda t=None: sectors("funds"), BOTH, False),
+        (68, "mld", "MLD", lambda t=None: sectors("mld"), BOTH, False),
+        (69, "insurance", "Insurance", lambda t=None: sectors("insurance"), BOTH, False),
+        (70, "fds", "Corporate FDs", lambda t=None: sectors("fds"), BOTH, False),
+        (71, "loans", "Loans", lambda t=None: sectors("loans"), BOTH, False),
+        (72, "aif", "AIF", lambda t=None: sectors("aif"), BOTH, False),
+        (73, "pms", "PMS", lambda t=None: sectors("pms"), BOTH, False)]},
 }
 PAPERS = {i: ("filings", name, m_section(key), True) for i, (key, (name, *_)) in enumerate(sections.ALL.items(), 1)}
 BSE = {i: ("bse", name, m_section(key, "bse"), True) for i, (key, (name, *_)) in enumerate(sections.BSE.items(), 1)}
 BSE |= {i: (cmd, name, fn, True) for i, (cmd, name, fn) in enumerate([("actions", "Dividends and splits", m_one("actions")), ("results", "Results", m_one("results")), ("shareholding", "Shareholding", m_one("shareholding")),
                                                                   ("deals", "Block and bulk deals", m_deals), ("live", "Live stock price", m_live)], len(BSE) + 1)}
 BSE_GROUPS = [("Owners and insiders", (1, 2, 6)), ("Pledged shares", (3, 4, 5)), ("Ratings", (7, 8)), ("Meetings", (9, 10)), ("The company", (11, 12, 13, 14)), ("NSE and BSE together", (15, 16, 17, 18, 19))]
-ASKS = {**{cmd: fn for x in MENU.values() for cmd, _, fn, _ in x.values() if cmd not in ("status", "downloads", "files", "refresh", "update", "filings", "bse", "deals", "news", "newsfeed")}}
+ASKS = {**{cmd: fn for x in MENU.values() for cmd, _, fn, _ in x.values() if cmd not in ("status", "downloads", "files", "refresh", "update", "filings", "bse", "deals", "news", "newsfeed", "index", "blockages", "weather", "optdesk")}}  # these four typed alone keep doing what they did
 ALSO = {"prices": "price", "profile": "company", "deal": "deals", "filing": "filings", "result": "results", "dividends": "actions", "table": "export", "my": "mylist", "indices": "index", "ipo": "ipos",
         "future": "futures", "option": "options", "file": "files", "summaries": "summary", "infrastructure": "infra", "graph": "research", "statements": "financials", "saved": "files", "newsfeed": "news"}
 
@@ -807,12 +949,26 @@ def place() -> dict:
     return everything()
 
 
-# Where each number stands in the menu. The numbers themselves never change.
-GROUPS = [("Companies", (1, 2, 3, 37, 15, 16)), ("Investors", (25, 29, 30, 34, 35, 36)), ("Research", (31,)), ("Infrastructure", (28,)), ("Market data", (22, 4, 5, 10, 11, 12, 38, 32, 33)), ("Filings and results", (26, 8, 9, 6, 27, 23)), ("News", (7, 21)), ("Tables and files", (13, 14, 17)), ("Download and updates", (1, 24, 18, 19, 20))]
-SAYS = {32: "opens its own tab", 31: "who is tied to whom", 28: "projects, contractors", 30: "with the stock price", 29: "by date, newest first", 26: "income, balance, cash", 27: "a line or two each", 2: "ticker or name", 3: "size, P/E, range", 4: "day by day", 5: "block and bulk", 6: "with links", 7: "headlines", 8: "quarters, years", 9: "who owns it", 10: "with dates", 11: "latest day", 12: "latest day",
-        13: "show or save", 14: "in your folder", 15: "to your list", 16: "from your list", 17: "your own query", 18: "start, stop, log", 19: "on, off, now", 20: "load new files", 21: "live feed, table", 22: "NSE and BSE now", 23: "pledges, holders, votes", 24: "what, how far, ===", 25: "portfolio by name"}  # shown when all fit
+# Where each number stands in the menu. The numbers themselves never change. Two rows: research and data, then trading, risk and operations.
+# Screens coming in a future version (Nik, 1 Jan 2027): until then they say what they need; their numbers are red.
+from .ats import COMING as _COMING  # noqa: E402
+
+PENDING = frozenset(map(str, _COMING))
+TRADING = [("Execution (OMS / EMS)", (39, 40, 41, 42)), ("Strategy & Backtest", (45, 46, 47, 48, 49)), ("Risk & Compliance", (50, 51, 52, 53, 54, 55)),
+           ("Post-Trade & Ops", (56, 57, 58, 59, 60, 61)), ("Invest in", (63, 66, 67, 68, 69, 70, 71, 72, 73))]
+# Merged (Nik, 1 Jan 2027: no two numbers for one thing): 74 into 22, 29 and 30 into 25, 21 into 7, 8 into 26, 27 into 6, 24 into 18,
+# and in Invest in 62 (= 37), 64 (= 33) and 65 (= 12). They leave the menu; typed, they still open what they did.
+MERGED = frozenset({74, 29, 30, 21, 8, 27, 24, 62, 64, 65})
+# Market data split in three (Nik, 1 Jan 2027), and Transport moved to News and events as the satellite view of ports and routes
+GROUPS = [("Companies", (1, 2, 3, 37, 15, 16)), ("Investors", (25, 34, 35, 36)), ("Prices and trading", (22, 76, 4, 5, 38)), ("Derivatives and rates", (11, 12, 79, 44)),
+          ("Listings and actions", (33, 10, 43)), ("Filings and results", (26, 9, 6, 23)), ("Research", (31, 75)), ("Infrastructure", (28,)), ("News and events", (7, 32, 77, 78)), ("Tables and files", (13, 14, 17)), ("Download and updates", (1, 18, 19, 20))]  # in this order the columns come out of about one height
+SAYS = {32: "satellite photos, ships", 76: "charts, P/E history", 77: "sea, roads, borders", 78: "5 years back, ahead", 79: "chain, Greeks, odds", 31: "who is tied to whom", 28: "projects, contractors", 30: "with the stock price", 29: "by date, newest first", 26: "quarters, statements", 27: "a line or two each", 2: "ticker or name", 3: "size, P/E, range", 4: "day by day", 5: "block and bulk", 6: "by section, in short", 7: "headlines, live feed", 8: "quarters, years", 9: "who owns it", 10: "with dates", 11: "latest day", 12: "latest day",
+        13: "show or save", 14: "in your folder", 15: "to your list", 16: "from your list", 17: "your own query", 18: "start, stop, log, now", 19: "on, off, now", 20: "load new files", 21: "live feed, table", 22: "candles, price now", 23: "pledges, holders, votes", 24: "what, how far, ===", 25: "totals, trades, days"}  # shown when all fit
+EQUITY = ("Companies", "Investors", "Prices and trading", "Derivatives and rates", "Listings and actions", "Filings and results")  # the four boxes of the main menu
+RESEARCH = ("Research", "Infrastructure", "News and events")
+HELPDB = ("Tables and files", "Download and updates")
 # With a company open, only what is about that company.
-OF_COMPANY = [("This company", (3, 22, 35, 36, 15, 16)), ("Market data", (4, 5, 10, 11, 12, 38)), ("Filings and results", (26, 8, 9, 6, 27, 23)), ("News", (7,)), ("Infrastructure", (28,))]
+OF_COMPANY = [("This company", (3, 22, 75, 35, 36, 15, 16)), ("Prices and derivatives", (4, 5, 10, 11, 12, 38)), ("Filings and results", (26, 9, 6, 23)), ("News", (7,)), ("Infrastructure", (28,))]
 PAPER_GROUPS = [("From the company", (1, 2, 14, 11)), ("Results and owners", (4, 8, 5)), ("Shares and offers", (3, 12, 7, 10)), ("Rules", (9, 6, 13))]
 
 
@@ -826,7 +982,7 @@ def menu_parts() -> list:
         groups = [(title, [(str(n), here[n][1], SAYS.get(n, "your list" if not auth.full() else "how far, how big")) for n in numbers if n in here and (n != 1 or title == first)])
                   for title, numbers in (OF_COMPANY if State.ticker else GROUPS)]
     back = [("b", "Back", "to the company" if State.papers else "one step")] if State.ticker else []
-    groups.append(("Keys", [("s", "Save this list"), *back, ("t", "New tab", "also Ctrl+N"), ("/", "Main menu", "clears the screen"), ("clear", "Clear the screen", "stay here"), ("sort", "Sort the last list", "sort asc -name, sort dec -name"), ("sql", "SQL on this page", "select * from here"), ("0", "Show this menu again"), ("i", "All commands"), ("q", "Quit")]))
+    groups.append(("Keys", [("s", "Save this list"), *back, ("t", "New tab", "also Ctrl+N"), ("/", "Main menu", "clears the screen"), ("clear", "Clear the screen", "stay here"), ("sort", "Sort the last list", "sort asc -name, sort dec -name"), ("sql", "SQL on this page", "select * from here"), ("0", "Show this menu again"), ("i", "All commands"), ("K", "Kill switch (confirm)", "type HALT"), ("q", "Quit")]))
     if State.ticker and not State.papers:
         groups.insert(-1, ("", []))
         top_note = [Text("Only what is about this company. / goes to the main menu for everything else; another ticker or name opens that company.", "dim")]
@@ -836,7 +992,140 @@ def menu_parts() -> list:
         top = [Text(f"{State.name} ({State.ticker})" + ({"bse": ": insiders and ratings, from BSE"}.get(State.papers, ": corporate filings") if State.papers else ""), "bold"), *([Text(State.ids, "dim")] if State.ids else [])]
     else:
         top = [Text(tiers.mine(), "bold")] + ([Text(lists.header(), "green")] if lists.header() else [])
-    return [*top, Text(), *columns.menu([g for g in groups if g[1]], added=("32", "33", "34", "35", "36", "37")), *top_note]
+    added = ("32", "33", "34", "35", "36", "37", "43", "44", "74", "75")
+    from .ats import indicator
+
+    if State.ticker:  # the company's menu in boxes too: what is about it, and the keys beside (Nik, 1 Jan 2027)
+        width = app.out.width
+        keys = groups.pop()
+        main = [g for g in groups if g[1]]
+        key = max(len(x[0]) + 1 for _, g in main + [keys] for x in g)
+        each = max(max(key + 2 + len(x[1]) for _, g in main + [keys] for x in g), *(len(g[0]) + 1 for g in main + [keys])) + columns.SPACE
+        drawn = tiles([*main, *key_tiles(keys[1])], width, key, red=PENDING)
+        bar = _bar([Text(top[0].plain)], indicator(), width)
+        return [*bar, *[Text(x.plain, QUIET) for x in top[1:]], Text(), *drawn, *[Text(x.plain, QUIET) for x in top_note]]
+
+    width = app.out.width
+    keys = groups.pop()
+    first = [g for g in groups if g[1]]
+    trading = [g for g in [(title, [(str(n), here[n][1]) for n in numbers if n in here]) for title, numbers in TRADING] if g[1]]
+    part = lambda names: [g for g in first if g[0] in names]  # noqa: E731
+    # each section in a box of its own (Nik, 1 Jan 2027), in the order of the four parts: equity and debt, research, the trading desk, help and the database
+    drawn = tiles([*part(EQUITY), *part(RESEARCH), *trading, *part(HELPDB), *key_tiles(keys[1])], width, red=PENDING)
+    return [*_bar(top, indicator(), width), *_market(width), Text(), *drawn,
+            Text.assemble(("Red", "bold #ff6b68"), (": coming in a future version." + ("   75 or ws opens the workspaces." if width >= 80 else ""), QUIET))]
+
+
+EDGE = "#8a6f45"      # the box lines: copper, dimmed, still clear on a see-through window
+CHALK = "#f0e2c0"     # the names: bright enough on any background
+QUIET = "#b8a888"     # what was "dim": the terminal's dim is too faint on a transparent window
+
+
+def _clear(ln: Text) -> Text:
+    """A line of the menu, readable: plain text in chalk, dim text in a lighter tone."""
+    ln = ln.copy()
+    ln.style = CHALK
+    ln.spans = [s._replace(style=QUIET) if str(s.style) == "dim" else s for s in ln.spans]
+    return ln
+
+
+def _bar(top: list, state: str, width: int) -> list[Text]:
+    """The top line, as on the workspaces: delta in copper, who you are, the trading state and the time."""
+    from datetime import datetime
+    t = Text()
+    t.append(" delta ", f"bold #0c0e12 on {app.LIME}")
+    t.append("  " + top[0].plain, f"bold {app.LIME}")
+    right = f"{state}   {datetime.now():%d %b %Y  %H:%M}"
+    gap = width - len(t) - len(right) - 1
+    t.append(" " * max(2, gap) + right if gap >= 2 else "", QUIET)
+    out_ = [t] if gap >= 2 else [t, Text(state, QUIET)]
+    return out_ + top[1:]
+
+
+def _market(width: int) -> list[Text]:
+    """One line of the market, from the database: the main indices, their last close and the day's change."""
+    try:
+        from .workspace.data import _con, _index_rows
+        with _con() as con:
+            rows = _index_rows(con, ["Nifty 50", "Nifty Bank", "Nifty Midcap 100", "Nifty IT", "India VIX"])
+    except Exception:  # noqa: BLE001  no database yet: no line
+        return []
+    if not rows:
+        return []
+    t = Text(" ")
+    for n, d, c, a, *_ in rows:
+        bit = Text.assemble((n.replace("Nifty ", "") if n != "Nifty 50" else "Nifty 50", QUIET), " ", (f"{c:,.2f}", f"bold {CHALK}"), " ",
+                            (f"{a:+.2f}%" if a is not None else "", "#4fd18b" if (a or 0) >= 0 else "#ff6b68"), "    ")
+        if len(t) + len(bit) > width:
+            break
+        t.append_text(bit)
+    t.append(f"close of {rows[0][1]:%d %b}", QUIET) if len(t) + 16 <= width else None
+    return [t]
+
+
+def _boxed(title: str, lines: list[Text], width: int, pad: int = 4, tall: int = 0) -> list[Text]:
+    """Lines in a thin box with its name in copper on the top edge, as the panels of the workspaces.
+    `pad`: 4, a line and a space each side; 2, a line; 0, no sides, where the window is too narrow to spare them."""
+    inner = width - pad
+    left, right = {4: ("│ ", " │"), 2: ("│", "│"), 0: ("", "")}[pad]
+    head = Text("╭─ ", EDGE)
+    head.append(title.upper(), f"bold {app.LIME}")
+    head.append(" " + "─" * max(0, width - len(title) - 5) + ("╮" if pad else "─"), EDGE)
+    if not pad:
+        head = Text("── ", EDGE) + head[3:]
+    out_ = [head]
+    for ln in [*lines, *[Text()] * max(0, tall - len(lines))]:  # `tall`: as many lines as the box beside it
+        ln = _clear(ln)
+        ln.truncate(inner)
+        row = Text(left, EDGE)
+        row.append_text(ln)
+        row.append(" " * (inner - len(ln)) + right, EDGE)
+        out_.append(row)
+    out_.append(Text(("╰" + "─" * (width - 2) + "╯") if pad else "─" * width, EDGE))
+    return out_
+
+
+def tiles(groups: list, width: int, key: int = 3, red: frozenset = frozenset()) -> list[Text]:
+    """Each section in a box of its own (Nik, 1 Jan 2027: "divide each section"), the boxes in even columns that fill the window,
+    the sections in their order down each column, and the last box of a column as tall as the others, so the edges meet."""
+    key = max([key, *(len(x[0]) + 1 for _, g in groups for x in g)])
+    least = max(max(key + 2 + len(x[1]) for _, g in groups for x in g), *(len(title) + 4 for title, _ in groups)) + 6
+    cols = max(1, min(len(groups), width // least))
+    size = lambda g: len(g[1]) + 2  # noqa: E731  the lines of a box: its options and the two edges
+    parts = columns.split(groups, cols, size)
+    cols = len(parts)
+    widths = [width // cols + (1 if i < width % cols else 0) for i in range(cols)]
+    tall = max(sum(map(size, p)) for p in parts)
+    blocks = []
+    for p, w in zip(parts, widths):
+        lines = []
+        for i, (title, items) in enumerate(p):
+            body = [Text.assemble((f"{k:>{key}}", f"bold {'#ff6b68' if k.isdigit() and int(k) in red else app.LIME}"), ("  " + name_, CHALK)) for k, name_, *_ in items]
+            extra = tall - sum(map(size, p)) if i == len(p) - 1 else 0  # the last box reaches the bottom
+            lines += _boxed(title, body, w, 4 if w >= 16 else 0, len(body) + extra)
+        blocks.append(lines)
+    return [Text("").join([b[i] for b in blocks]) for i in range(tall)]
+
+
+def key_tiles(items: list) -> list:
+    """The keys in two boxes, so no box runs much longer than the sections beside it."""
+    half = (len(items) + 1) // 2
+    return [("Keys", items[:half]), ("More keys", items[half:])]
+
+
+def halves(keys: tuple) -> list:
+    """The keys as two groups, so they stand in the same grid as the groups beside them, in one column or two."""
+    half = (len(keys[1]) + 1) // 2
+    return [(keys[0], keys[1][:half]), ("", keys[1][half:])]
+
+
+def boxed_fit(title: str, lines: list[Text]) -> list[Text]:
+    """A box just wide enough for these lines (and never wider than the window), as the boxes of the main menu."""
+    w = min(app.out.width, max([len(x.plain.rstrip()) for x in lines] + [len(title) + 6]) + 4)
+    lines = [x.copy() for x in lines]
+    for x in lines:
+        x.rstrip()
+    return _boxed(title, lines, w, 4 if w >= 24 else 0)
 
 
 def wipe() -> None:
@@ -938,7 +1227,7 @@ def show_menu() -> None:
     for x in menu_parts():
         out.print(x)
     out.print()
-    out.print(Text("Type a number, or another ticker or company name to switch to it." if State.ticker else "Type a number, a ticker such as INFY, or part of a company name.", "dim"))
+    out.print(Text("Type a number, or another ticker or company name to switch to it." if State.ticker else "Type a number, a ticker such as INFY, or part of a company name.", QUIET))
     out.print(Text(info.HINT + "\n", "#d8c39a"))
 
 
@@ -1107,6 +1396,10 @@ def typed(line: str) -> list[str] | None:
     save = re.search(r"\s*>\s*(\S+\.(?:csv|xlsx|parquet)|\"[^\"]+\")\s*$", line, re.I)  # 5 > deals.csv
     if save:
         line = line[:save.start()].strip()
+    if not State.papers and (n := by_name(line)) is not None:  # Stocks, live market, trading desk: a name works as its number
+        if n == 0:
+            return None
+        line = str(n)
     if (picked := numbers(line, 10 ** 4, spaces=False)) and len(picked) > 1 and all(place().get(n) or everything().get(n) for n in picked):
         for n in picked[1:]:  # 1,4,5 at the menu: the first here, the others each in a tab of its own
             open_tab(str(n)) if system.WINDOWS else None
@@ -1137,6 +1430,8 @@ def typed(line: str) -> list[str] | None:
             return None
         elif cmd == "infra":  # 28 larsen toubro
             args = ["infra", more]
+        elif cmd == "ws":  # 75 markets, 75 research TCS
+            args = ["ws", *more.split()]
         elif cmd == "research":  # 31 mukul agrawal
             args = ["research", more]
         elif cmd == "transport":  # 32 air mumbai
@@ -1157,6 +1452,8 @@ def typed(line: str) -> list[str] | None:
             args = with_ticker([cmd, *words("x " + more)[1:]])
         elif cmd in ("add", "remove", "files", "sql"):  # 15 TCS
             return typed(f"{cmd} {more}")
+        elif cmd in ("secmaster", "costs", "curves"):  # 43 TCS 2024-06-30, 47 futures 500000 505000 40
+            return place()[int(n)][2](more)
         else:
             raise Stop(f"{n} takes nothing after it. Type info {n} for what it can do.")
     elif State.ticker and State.papers == "filings" and (found := offer_words(line)):
@@ -1196,6 +1493,41 @@ def typed(line: str) -> list[str] | None:
     return args
 
 
+BOXES = {"equity and debt": EQUITY, "research": RESEARCH, "trading desk": tuple(g for g, _ in TRADING), "help and database": HELPDB}
+
+
+def by_name(line: str) -> int | None:
+    """A menu name typed instead of its number (Nik, 1 Jan 2027): the number; 0 when it named a box or a group, whose
+    options were shown; None when it is no name (a command, a ticker or a company goes on as before)."""
+    s = " ".join(line.lower().split())
+    if not s or s.isdigit():
+        return None
+    here = place()
+    for n, (cmd, name, *_) in here.items():
+        if name.lower() == s:
+            return n
+    if s in commands() or s in ALSO:
+        return None
+    boxes = {**BOXES, **{w: v for k, v in BOXES.items() for w in k.split() if w != "and"}}
+    titles = {g.lower(): (g,) for g, _ in GROUPS + TRADING}
+    want = boxes.get(s) or titles.get(s)
+    if not want:
+        return None
+    groups = [(g, [(str(n), here[n][1]) for n in ns if n in here]) for g, ns in GROUPS + TRADING if g.lower() in {w.lower() for w in want}]
+    for x in columns.menu([g for g in groups if g[1]], red=PENDING):
+        out.print(_clear(x))
+    out.print(Text("Type a number or a name from these.", QUIET))
+    return 0
+
+
+def by_part(line: str) -> list[tuple[int, str]]:
+    """Menu options whose name has these letters: stock, candle, fund."""
+    s = line.lower().strip()
+    if len(s) < 3:
+        return []
+    return [(n, name) for n, (cmd, name, *_) in sorted(place().items()) if s in name.lower()]
+
+
 def offer_words(line: str) -> list[str] | None:
     """In the corporate filings: `read 2`, `read 2 35` and `search risk factors` are about the offer documents."""
     if m := re.fullmatch(r"read\s+(\d+)(?:\s+(?:page\s+)?(\d+))?", line, re.I):
@@ -1211,6 +1543,11 @@ def other(line: str) -> None:
     with app.connect() as con:
         known = app.by_id(con, line) or len(line) > 2 and con.execute(  # a word of some company name starts like this
             "SELECT 1 FROM companies WHERE contains(' ' || lower(company_name), ' ' || ?) LIMIT 1", [line.lower()]).fetchall()
+    if not known and (hits := by_part(line)):  # part of a menu name: that option, or the ones to choose from
+        if len(hits) == 1:
+            n = hits[0][0]
+            return place()[n][2](State.ticker)
+        raise Stop(f"'{line}' is in " + ", ".join(f"{n} {name}" for n, name in hits[:8]) + ". Type the number or the whole name.")
     if not known and (near := closest(line)):
         raise Stop(f"Unknown command '{line}'.{near} Type info for all commands.")
     open_company(line)
@@ -1275,6 +1612,8 @@ def execute(args: list[str]) -> int | None:
 
 def run(first: dict | None = None) -> int:
     """Log in or register, use the prompt, and after `logout` start again. `first`: what a new tab should show."""
+    from . import system
+    system.full_screen()
     again = False
     while True:
         if not again and tabs.join():
@@ -1455,6 +1794,12 @@ def session(first: dict | None = None) -> bool:
         if low in ("q", "quit", "exit"):
             if sure_to_quit():
                 break
+            continue
+        if line == "K":  # uppercase only, so that a stray k does nothing; the same as 55
+            from .ats import risk_compliance
+
+            risk_compliance.kill()
+            out.print()
             continue
         if low == "logout":
             tabs.leave(everywhere=True)

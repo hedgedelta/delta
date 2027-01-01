@@ -118,7 +118,8 @@ def test_company_prompt_asks_for_the_ticker_once(project, monkeypatch):
     monkeypatch.setattr("builtins.input", lambda prompt="": (asked.append(prompt), next(it))[1])
     monkeypatch.chdir(project)
     # news gets 2 days; deals keeps its own 30; at the end news offers its 2 days again
-    it = iter(["tcs", "7", "2", "6", "1", "", "2 all", "b", "news 7", "s", "prices --from 2024-01-01", "4 2025-01-01", "b", "5", "all", "", "news tcs", "..", "tata", "6", "4", "365", "b", "8 > r.csv", "3 10", "7", "", "", "q", "y"])
+    # 7 and 6 first ask which of their two (news or the feed; filings by section or in short): 1 each time
+    it = iter(["tcs", "7", "1", "2", "6", "1", "1", "", "2 all", "b", "news 7", "s", "prices --from 2024-01-01", "4 2025-01-01", "b", "5", "all", "", "news tcs", "..", "tata", "6", "1", "4", "365", "b", "8 > r.csv", "3 10", "7", "1", "", "", "q", "y"])
     assert app.main([]) == 0
     assert ran == [["news", "TCS", "--days", "2"], ["filings", "TCS", "--type", "announcements", "--days", "all"], ["filings", "TCS", "--type", "board", "--days", "all"], ["news", "TCS", "--days", "7"],
                    ["price", "TCS", "--from", "2024-01-01"], ["price", "TCS", "--from", "2025-01-01"], ["deals", "--days", "30"], ["news", "TCS"], ["filings", "TCS", "--type", "results", "--days", "365"],
@@ -274,7 +275,7 @@ def test_b_goes_back_everywhere(people, capsys):
     assert people("b", "1", "B", "1", "root", "test-root", "b", "TCS", " B ", "TCS", "back", "TCS", "..", "whoami", "q", "y") == 0
     out = capsys.readouterr().out
     assert "This is the first screen" in out and out.count("You are at the first menu") == 1 and shell.State.ticker is None
-    assert out.count("18  Download") == 5 and out.count("26  Financials") == 8  # the first menu, and with a company open only what is about it
+    assert out.count("18  Download") == 5 and out.count("26  Results and financials") == 8  # the first menu, and with a company open only what is about it
 
 
 def test_cancel_login(people, capsys):

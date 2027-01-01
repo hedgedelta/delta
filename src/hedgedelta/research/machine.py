@@ -161,6 +161,9 @@ def ranks(a):
 
 
 def run(root: Path, told=lambda t: None) -> dict:
+    import os
+
+    os.environ.setdefault("LOKY_MAX_CPU_COUNT", str(os.cpu_count() or 1))  # else scikit-learn asks Windows for the cores at every tree
     import numpy as np
     from sklearn.ensemble import HistGradientBoostingRegressor
 

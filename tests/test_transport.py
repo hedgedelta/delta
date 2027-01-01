@@ -22,7 +22,7 @@ def installed(tmp_path, monkeypatch):
 def test_one_line_right_under_options(installed):
     import inspect
 
-    assert 12 in dict(shell.GROUPS)["Market data"] and shell.everything()[32][:2] == ("transport", "Transport")  # also under Options (12)
+    assert 12 in dict(shell.GROUPS)["Derivatives and rates"] and 32 in dict(shell.GROUPS)["News and events"] and shell.everything()[32][:2] == ("transport", "Satellite: ports & routes")
     assert '("Transportation", "ships, flights and roads"' in inspect.getsource(shell.m_options)
     assert "transport" in info.EXAMPLES and "transport" in info.NOTES
 
@@ -82,16 +82,11 @@ def test_missing_program(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("width", [80, 100, 120, 150, 200])
 def test_nothing_else_in_the_menu_moves(installed, monkeypatch, width):
-    """Every other option stays in its column; the new line only comes in between."""
+    """The satellite view sits under News and events, in the same column as News (Nik, 1 Jan 2027)."""
     monkeypatch.setattr(shell.tiers, "mine", lambda: "root")
     monkeypatch.setattr(shell.lists, "header", lambda: "")
     monkeypatch.setattr(app.out, "_width", width)
     monkeypatch.setattr(app.out, "_height", 60)
-
-    def columns_of():
-        lines = [x.plain for x in shell.menu_parts()]
-        return {name: line.index(name) for _, name, *_ in (x["root"] for n, x in shell.MENU.items() if "root" in x and n != 32) for line in lines if name in line}
-
-    now = columns_of()
-    monkeypatch.setattr(shell, "GROUPS", [(t, tuple(n for n in ns if n != 32)) for t, ns in shell.GROUPS])
-    assert now == columns_of()
+    lines = [x.plain for x in shell.menu_parts()]
+    at = lambda name: next(line.index(name) for line in lines if name in line)  # noqa: E731
+    assert at("Satellite: ports & routes") == at("7  News") + 3 and at("NEWS AND EVENTS") < at("Satellite:")  # in the News and events box

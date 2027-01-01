@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { shape, COLOR } from "./graph.js";
 
-export const KIND = { company: "Company", person: "Person", firm: "Firm, fund or public body", project: "Infrastructure project", news: "News", market: "Sector or market", move: "Strong price move", action: "Dividend, bonus or split", meeting: "Board meeting", filing: "Filing" };
+export const KIND = { company: "Company", person: "Person", firm: "Firm, fund or public body", project: "Infrastructure project", news: "News", market: "Sector or market", move: "Strong price move", action: "Dividend, bonus or split", meeting: "Board meeting", filing: "Filing", sector: "Sector", signal: "Signal the papers study" };
 // What the server put into the page: the last globe and news, so that there is something to see before the graph is open. Their numbers are from the last time: below zero until asked for by name.
 const START = window.START || {}, was = id => typeof id === "number" && !START.live ? -1 - id : id;
 export const begin = { live: !!START.live, last: START.last, id: was(START.id), news: (START.news || []).map(n => ({ ...n, id: was(n.id) })), globe: START.globe && { nodes: START.globe.nodes.map(n => ({ ...n, id: was(n.id) })), links: START.globe.links.map(l => ({ ...l, a: was(l.a), b: was(l.b) })) } };

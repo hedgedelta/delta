@@ -61,3 +61,12 @@
 
 @media (prefers-reduced-motion: reduce) { .tape { animation: none; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* the notebook's tables (Nik, 1 Jan 2027) */
+.nb-table table, .nb-grid { border-collapse: collapse; font-variant-numeric: tabular-nums; width: max-content; min-width: 100%; }
+.nb-table th, .nb-table td, .nb-grid th, .nb-grid td { padding: 4px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid #2b356680; }
+.nb-table th, .nb-grid th { color: #a9b8ff; font-weight: 600; background: #151c3d; position: sticky; top: 0; }
+.nb-table tbody th { color: #d3d7f2; text-align: left; position: static; background: transparent; font-weight: 500; }
+.nb-table tbody tr:hover, .nb-grid tbody tr:hover { background: #ffffff08; }
+.nb-table { font-size: 12.5px; color: #d3d7f2; }
+.nb-grid td { color: #d3d7f2; }

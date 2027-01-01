@@ -698,7 +698,7 @@ def test_every_menu_number_is_in_a_group():
     from hedgedelta import shell
 
     shown = {n for _, ns in shell.GROUPS for n in ns}
-    assert set(range(1, 39)) <= shown
+    assert set(range(1, 39)) - shell.MERGED <= shown and not shown & shell.MERGED  # merged numbers (Nik, 1 Jan 2027) leave the menu
 
 
 def test_cache_gives_the_last_answer_while_it_makes_a_new_one(tmp_path):

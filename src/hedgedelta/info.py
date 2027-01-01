@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 
 from rich.padding import Padding
 from rich.table import Table
@@ -33,8 +34,10 @@ MAIN = [
         ("", "results, shareholding, actions, company, futures, options"),
         ("index nifty 50", "an index, day by day;  index  lists them all"),
         ("ipos 2024", "public issues of a year"),
-        ("21", "news feed: live line by line, as a table, the sources;  news live,  news table TCS"),
-        ("22", "live stock price, second by second;  live TCS,  quote TCS"),
+        ("22", "live market: the candle chart, live, with averages, bands, MACD and a line to compare, or the price on NSE and BSE;  candles TCS --vs nifty,  live TCS"),
+        ("value", "a company's value by discounted cash flow, computed from its filings;  value TCS --on 2024-06-30"),
+        ("macro", "a country's yearly figures from the World Bank;  macro india,  macro us"),
+        ("ws", "workspaces, whole screens of panels that keep up to date: + − or the wheel zooms the period, ← → changes the screen;  ws markets,  ws research TCS"),
     ]),
     ("Tables and files", [
         ("13", "pick a table from the list, then show or save it;  13 deals"),
@@ -60,17 +63,14 @@ COMPANY = [
         ("3", "profile: latest price, results, filings, deals, news"),
         ("4", "prices;  4 10 = last 10 days;  4 2024-01-01 = since that day"),
         ("5", "block and bulk deals;  5 365 = last 365 days;  5 all = every year"),
-        ("6", "corporate filings: board meetings, results, offers ... with links;  6 10 = announcements of 10 days"),
+        ("6", "corporate filings: board meetings, results, offers ... with links, or each in a sentence or two;  summary {T} --days 90"),
         ("23", "Insiders and ratings: from BSE, insider trading, pledged shares, large holders, credit ratings, votes, directors, peers"),
         ("7", "news;  7 2 = last 2 days;  news --all  also shows market round-ups and repeats"),
-        ("21", "news feed of {T}: live line by line, or as a table"),
-        ("22", "live price of {T} on NSE and BSE, second by second;  quote  shows it once"),
+        ("22", "live market of {T}: candles, live, or the price on NSE and BSE;  quote  shows it once"),
         ("open 3", "open number 3 of the last list of news or filings in your browser"),
-        ("8", "results of every quarter and year"),
-        ("26", "financials: income statement, balance sheet, cash flow, by quarter"),
+        ("26", "results of every quarter and year, or the statements: income, balance sheet, cash flow"),
         ("28", "infrastructure projects and orders of {T}"),
         ("31", "HedgeDelta Research on {T}: who is tied to it, news, forecast"),
-        ("27", "recent filings, each in a sentence or two;  27 90 = last 90 days"),
         ("9", "shareholding: promoters and public"),
         ("10", "dividends, splits, bonuses"),
         ("11  12", "futures and options of the latest day; add --from 2024-01-01 for more"),
@@ -105,7 +105,7 @@ LISTS = ("In a long list", [("b  or  q", "close the list"), ("Enter  Space", "ne
 KEYS = ("Any time", [("0", "menu"), ("Ctrl+N", "a new tab at this place, from anywhere in Windows Terminal"), ("t 5  t INFY", "the same in words: a number, command or company in a new tab"), ("info news", "more about one command"), ("commands", "every command as one table, to sort and search"), ("q  b  Ctrl+C", "inside a question: cancel it"), ("q", "quit delta; it asks first"), ("Up arrow  Tab", "earlier commands, complete a word")])
 
 EXAMPLES = {
-    "commands": ["commands", "commands deal"], "upcoming": ["upcoming", "upcoming 3", "upcoming oswal"], "sectors": ["sectors", "sectors 5", "sectors cement", "sectors all"], "hft": ["hft RELIANCE", "hft TCS --strategy imbalance", "hft RELIANCE --replay"], "listings": ["listings", "listings --now"], "investments": ["investments TCS"], "blockages": ["blockages", "blockages sea", "blockages roads", "blockages borders"],  "optdesk": ["optdesk", "optdesk chain BANKNIFTY", "optdesk build NIFTY --strategy iron-condor --capital 500000", "optdesk build NIFTY --legs +1 CE 25300 -1 CE 25500", "optdesk ideas NIFTY --view volatile", "optdesk backtest NIFTY --strategy short-straddle --dte 7", "optdesk paper", "optdesk paper open NIFTY --strategy iron-condor --lots 2", "optdesk paper close 1", "optdesk paper history", "optdesk paper reset --capital 500000"], "portfolio": ["portfolio", "portfolio holders TCS", "portfolio create", "portfolio test growth --from 3y"], "institutions": ["institutions", "institutions fii", "institutions mf", "institutions hdfc bank"], "status": ["status"], "paths": ["paths"], "dashboard": ["dashboard", "dashboard --every 10"], "downloads": ["downloads", "downloads --once"], "download": ["download start", "download stop", "download log", "download bse", "download bse-stop"],
+    "commands": ["commands", "commands deal"], "upcoming": ["upcoming", "upcoming 3", "upcoming oswal"], "sectors": ["sectors", "sectors 5", "sectors cement", "sectors all"], "value": ["value TCS", "value TCS --growth 10 --terminal-growth 4", "value TCS --on 2024-06-30"], "macro": ["macro", "macro us", "macro india --fresh"], "ws": ["ws", "ws dashboard", "ws markets", "ws research TCS", "ws economics us", "ws derivatives BANKNIFTY", "ws surface NIFTY", "ws screener pe<20 roe>15 cap>5000 roe", "ws ma", "ws quantlab", "ws portfolio", "ws trading TCS", "ws backtest momentum", "ws algo", "ws relations TCS", "ws geopolitics", "ws chat who buys TCS", "ws code momentum.rs", "ws nodes", "ws quantsuite TCS"], "candles": ["candles TCS", "candles RELIANCE --every 5m", "candles TCS --vs nifty", "candles TCS --vs INFY", "candles TCS --vs portfolio Test1"], "hft": ["hft RELIANCE", "hft TCS --strategy imbalance", "hft RELIANCE --replay"], "listings": ["listings", "listings --now"], "investments": ["investments TCS"], "blockages": ["blockages", "blockages sea", "blockages roads", "blockages borders"],  "optdesk": ["optdesk", "optdesk chain BANKNIFTY", "optdesk build NIFTY --strategy iron-condor --capital 500000", "optdesk build NIFTY --legs +1 CE 25300 -1 CE 25500", "optdesk ideas NIFTY --view volatile", "optdesk backtest NIFTY --strategy short-straddle --dte 7", "optdesk paper", "optdesk paper open NIFTY --strategy iron-condor --lots 2", "optdesk paper close 1", "optdesk paper history", "optdesk paper reset --capital 500000"], "portfolio": ["portfolio", "portfolio holders TCS", "portfolio create", "portfolio test growth --from 3y"], "institutions": ["institutions", "institutions fii", "institutions mf", "institutions hdfc bank"], "status": ["status"], "paths": ["paths"], "dashboard": ["dashboard", "dashboard --every 10"], "downloads": ["downloads", "downloads --once"], "download": ["download start", "download stop", "download log", "download bse", "download bse-stop"],
     "update": ["update", "update --only deals,filings"], "schedule": ["schedule", "schedule on", "schedule off"], "refresh": ["refresh"], "cache": ["cache", "cache clear"],
     "search": ["search tata", "search state bank", "search gold --type sgb", "search --type reit"], "company": ["company TCS"],
     "price": ["price TCS", "price TCS --from 2024-01-01 --to 2024-12-31", "price TCS --adjusted --csv tcs.csv"],
@@ -122,7 +122,8 @@ EXAMPLES = {
     "summary": ["summary TCS", "summary TCS --days 90", "summary TCS --days all --limit 40"],
     "results": ["results TCS"], "shareholding": ["shareholding TCS"], "actions": ["actions TCS"],
     "futures": ["futures TCS", "futures TCS --from 2024-01-01 --to 2024-03-31", "futures NIFTY --csv nifty.csv"], "options": ["options TCS", "options TCS --kind CE --expiry 2026-12-29"],
-    "index": ["index", "index nifty 50", "index nifty bank --from 2020-01-01"], "ipos": ["ipos", "ipos 2024"],
+    "index": ["index", "index nifty 50", "index nifty bank --from 2020-01-01"],
+    "indices": ["indices", "indices sectors", "indices nifty it", "indices compare nifty 50, sensex", "indices make", "indices delete my banks"], "ipos": ["ipos", "ipos 2024"],
     "sql": ["sql SELECT * FROM deals WHERE ticker = 'TCS'", "sql SELECT sector, count(*) FROM companies GROUP BY sector --csv sectors.csv"],
     "db": ["db", "db --check"], "tables": ["tables"], "files": ["files", "files show 1", "files open 1", "files delete 1"], "open": ["open 3"],
     "export": ["export 3", "export daily_prices --ticker TCS --from 2024-01-01 --columns date,close", "export deals", "export deals deals.csv", "export companies nse.csv --where \"exchange_name = 'NSE'\""],
@@ -137,7 +138,7 @@ NOTES = {
     "weather": ["Options (12), then 3, opens it in a tab of its own. A town, a state or a country; for a state or country the figures are those of its centre point.",
                 "The past: the nearest weather station, with ERA5-Land (9 km) and NASA POWER for its gaps. Ahead: seven climate models, corrected against that record, with their range and how far off they were over the last two years.",
                 "No one can say a day's weather a year ahead: the models give the likely average and the spread of a month or a year. Events nearby: NASA EONET."],
-    "transport": ["Opens in a tab of its own (number 32). Tab changes between sea, air and road; closing it changes nothing here.",
+    "transport": ["Satellite view of ports and routes (number 32, under News and events), in a tab of its own: the newest clear satellite photo of a port with the ships seen there. Tab changes between sea, air and road; closing it changes nothing here.",
                   "Ships and aircraft are only seen where a volunteer has a receiver. No free source follows single trucks. Live buses: Norway and Boston.",
                   "The ship positions (Open Waters) are free for non-commercial use only, which is why only root has this."],
     "research": ["Opens a page in your browser that only this computer can reach. Ollama reads the news and answers questions here; nothing is sent to an AI service.", "Patterns such as money that goes round, or insider trades before results, are leads from public filings, not proof.",
@@ -153,7 +154,7 @@ NOTES = {
     "bse": ["Types: insider, takeover, pledges, depository, pledged, holders, ratings, esg, meetings, votes, people, peers, limits, papers. The first letters are enough.",
             "BSE's website fails now and then; what could not be fetched is said above the list, and the next look tries again.",
             "PAN, addresses and phone numbers of insiders are not saved."],
-    "live": ["While the market is open, the price comes from Yahoo Finance as it pushes it, about once a second at most, and everything else from the websites of NSE and BSE every 5 seconds. Yahoo's service is unofficial, for personal use, and may lag behind the exchange: live delay-check TCS measures it.",
+    "live": ["While the market is open, the price comes from the live feed as it is pushed, about once a second at most, and everything else from the websites of NSE and BSE every 5 seconds. The feed may lag behind the exchange: live delay-check TCS measures it.",
              "A second without a trade shows no new price. Every price received while the screen is open is kept in the tables ticks and bars_1s.",
              "When the market is closed it shows the last close. Every single trade needs the feed of a broker."],
     "quote": ["From the websites of NSE and BSE. BSE gives its volume and value rounded, and no upper price limit for many shares."],
@@ -172,7 +173,47 @@ NOTES = {
     "files": ["Files go to data/exports/<your ID>. A full path, or one starting with ./ or ~, saves elsewhere; such files are not in this list.",
               "CSV files are UTF-8 and marked so that Excel shows ₹ correctly."],
 }
-HINT = "Type info for all commands."
+# One line for every number of the main menu, and every key: what `i` lists under "Every number".
+NUMBERS = {
+    1: "status: downloads, schedule, database size (a user: the companies on your list)", 2: "search a company by ticker, name, BSE code or ISIN",
+    3: "profile: price, size, P/E, range, results, filings", 4: "prices day by day, with value traded, average price and trades", 5: "block and bulk deals",
+    6: "corporate filings, with links", 7: "news headlines", 8: "results of every quarter and year", 9: "shareholding: promoters and public",
+    10: "dividends, splits and bonuses", 11: "futures of the latest day", 12: "options of the latest day, and the options desk", 13: "pick a table, show or save it",
+    14: "the files you saved", 15: "add a company to your list (users)", 16: "take a company off your list (users)", 17: "run your own SQL",
+    18: "start, stop or follow the full download", 19: "updates now, and the schedule", 20: "load newly downloaded files into the database",
+    21: "news feed: live, as a table, the sources", 22: "live stock price on NSE and BSE", 23: "insiders, pledges, large holders, ratings, votes, from BSE",
+    24: "what is being downloaded now", 25: "one investor in all companies", 26: "income statement, balance sheet, cash flow", 27: "recent filings in a line or two",
+    28: "infrastructure projects and contractors", 29: "an investor's every trade", 30: "an investor day by day, with the stock price",
+    31: "HedgeDelta Research: who is tied to whom, forecasts, the Lab", 32: "ships, flights and roads", 33: "upcoming IPOs and FPOs", 34: "institutions and what they hold",
+    35: "what a company has invested in", 36: "portfolios with dummy money", 37: "sectors and industries, funds, bonds, ETFs",
+    38: "Microstructure / Depth: the L2 order book viewer (NSE's five best bids and offers); no execution engine runs here",
+    39: "order ticket and blotter; refuses orders in RESEARCH mode or without limits (50) and Algo-ID/auth (54)", 40: "open orders and fills, from the OMS",
+    41: "TWAP and VWAP slicing, run by the execution engine", 42: "broker and FIX sessions, held by the OMS", 43: "security master, and what was known on a day (point in time)",
+    44: "government bond yields by maturity, India VIX, securities lending, then a country's World Bank figures;  44 us", 45: "strategy runner service", 46: "backtest in the Lab (31) and order-book replay (38)",
+    47: "charges of a trade: STT, exchange, SEBI, stamp duty, GST, margin, from a versioned rates file", 48: "paper trading with dummy money",
+    49: "the factors delta's predictor reads", 50: "pre-trade limits: order size, position, orders a second, daily loss", 51: "order-to-trade ratio and order rate",
+    52: "Greeks, VaR and exposure of the trading book", 53: "ASM, GSM and F&O ban lists", 54: "Algo-ID, static IP and the API token's variable",
+    55: "kill switch: type HALT, then the OMS cancels all and halts", 56: "positions and live profit and loss", 57: "end-of-day match of broker and OMS trades",
+    58: "NAV, fees and tax lots", 59: "transaction cost analysis and slippage", 60: "audit trail and alerts", 61: "latency and health of the stack, and of delta",
+    74: "a share's candle chart, live: the session so far, then each price as it comes; 1, 5 or 15 minutes a candle",
+    62: "the sectors", 63: "gold bonds, gold and silver ETFs", 64: "upcoming issues", 65: "options and futures",
+    66: "bonds, with yields", 67: "by class", 68: "market-linked debentures that are listed", 69: "the listed insurers",
+    70: "no public price list", 71: "no public market", 72: "no public price list", 73: "no public price list",
+}
+HOTKEYS = [("s", "save the last list"), ("t", "a new tab; also Ctrl+N"), ("/", "main menu, clears the screen"), ("clear", "clear the screen"),
+           ("sort", "sort the last list"), ("sql", "SQL on the tables of this page"), ("0", "show the menu again"), ("i", "all commands"),
+           ("K", "kill switch, the same as 55: asks for HALT (capital K only)"), ("q", "quit")]
+
+
+def numbers(menu: dict) -> tuple:
+    """The group of every number this login has, with its line."""
+    def say(name, what):  # the line without its name again at the start
+        return re.sub(rf"^{re.escape(name)}[:,]?\s*", "", what, flags=re.I) or what
+    return ("Every number and key", [(f"{n:>2}  {name}", say(name, NUMBERS[n])) for n, (cmd, name, *_) in sorted(menu.items()) if n in NUMBERS]
+            + [(f"    {k}", w) for k, w in HOTKEYS])
+
+
+HINT = "Type a number or its name (stocks, live market, trading desk), or info for all commands."
 
 
 SHORT = [
@@ -202,6 +243,8 @@ def papers(bse: bool = False):
 
 def screen(ticker: str | None, name: str = ""):
     """Every command available here, as printable parts."""
+    from . import shell
+
     groups = [*([MINE] if not auth.full() else []), *(COMPANY if ticker else MAIN), SAVE, LISTS, LOGIN, *([ACCOUNTS] if auth.role == "root" and not ticker else []), KEYS]
     groups = [(title, [r for r in rows if auth.allowed(ROOT_ROWS.get(r[0]) or r[0].split(" ")[0])]) for title, rows in groups]
     if not auth.full():
@@ -216,6 +259,9 @@ def screen(ticker: str | None, name: str = ""):
     yield Text(f"Commands for {name} ({ticker})" if ticker else f"Commands at {auth.prompt()}", "bold")
     yield Text()
     yield from columns.commands([(put(title), [(put(a), put(b)) for a, b in rows]) for title, rows in groups])
+    if not ticker:  # a list of its own, so that its long names do not widen the columns above
+        yield Text()
+        yield from columns.commands([numbers(shell.everything())])
 
 
 def about(cmd: str, ticker: str | None):

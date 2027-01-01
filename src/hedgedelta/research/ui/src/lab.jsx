@@ -4,6 +4,7 @@ import { Dices, FolderOpen, Play, Plus, Save, Square } from "lucide-react";
 import { Change, H, Note, Wait, day, get, num, post, Pct } from "./bits.jsx";
 import { Editor } from "./editor.jsx";
 import { Model } from "./model.jsx";
+import { Notebook } from "./notebook.jsx";
 
 const LANGS = [["python", "Python"], ["c", "C"], ["cpp", "C++"], ["rust", "Rust"]], MINE = "#d08454", ALL = "#4a86c5", LUCK = "#b0609c", SENSEX = "#a6abb5";
 const EVERY = [[1, "every day"], [5, "every week"], [10, "every 2 weeks"], [21, "every month"], [42, "every 2 months"], [63, "every 3 months"], [105, "every 5 months"]];
@@ -149,14 +150,15 @@ function Predictor() {
 }
 
 export function Lab() {
-  const [mode, setMode] = useState(() => localStorage.getItem("labMode") || "model");
+  const [mode, setMode] = useState(() => localStorage.getItem("labMode") || "notebook");
   const set = m => { setMode(m); localStorage.setItem("labMode", m); };
   const [seen, setSeen] = useState({ [mode]: true }); useEffect(() => setSeen(o => ({ ...o, [mode]: true })), [mode]);  // a running test goes on when you switch
   return <div className="flex h-full flex-col">
     <div className="flex items-center gap-1 border-b border-edge px-4 py-2" role="tablist" aria-label="Lab">
-      {[["model", "Whole model"], ["predictor", "Test a predictor"]].map(([k, t]) => <button key={k} role="tab" aria-selected={mode === k} onClick={() => set(k)} className={"rounded-full px-3.5 py-1.5 text-[13px] transition " + (mode === k ? "bg-white/10 text-ink" : "text-ink3 hover:text-ink")}>{t}</button>)}
+      {[["notebook", "Notebook: GNN and AI models"], ["model", "Whole model"], ["predictor", "Test a predictor"]].map(([k, t]) => <button key={k} role="tab" aria-selected={mode === k} onClick={() => set(k)} className={"rounded-full px-3.5 py-1.5 text-[13px] transition " + (mode === k ? "bg-white/10 text-ink" : "text-ink3 hover:text-ink")}>{t}</button>)}
     </div>
     <div className="relative min-h-0 flex-1">
+      {seen.notebook && <div hidden={mode !== "notebook"} className="h-full"><Notebook /></div>}
       {seen.model && <div hidden={mode !== "model"} className="h-full"><Model /></div>}
       {seen.predictor && <div hidden={mode !== "predictor"} className="h-full"><Predictor /></div>}
     </div>

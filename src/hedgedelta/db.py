@@ -113,16 +113,16 @@ CREATE OR REPLACE VIEW daily_prices_adjusted AS
 
 # financial_statements column -> XBRL elements (first one present wins). Amounts in rupees.
 FLOW = {
-    "revenue": ["RevenueFromOperations"], "interest_earned": ["InterestEarned"], "other_income": ["OtherIncome"], "total_income": ["Income"],
+    "revenue": ["RevenueFromOperations", "NetPremiumIncome", "PremiumEarned"], "interest_earned": ["InterestEarned"], "other_income": ["OtherIncome"], "total_income": ["Income"],
     "expenses": ["Expenses"], "interest_expended": ["InterestExpended"], "finance_costs": ["FinanceCosts"],
     "depreciation": ["DepreciationDepletionAndAmortisationExpense"],
-    "profit_before_tax": ["ProfitBeforeTax", "ProfitLossFromOrdinaryActivitiesBeforeTax"], "tax": ["TaxExpense"],
-    "net_profit": ["ProfitLossForPeriod", "ProfitLossForThePeriod"],
+    "profit_before_tax": ["ProfitBeforeTax", "ProfitLossFromOrdinaryActivitiesBeforeTax", "ProfitLossBeforeTax", "ProfitOrLossBeforeTax"], "tax": ["TaxExpense"],
+    "net_profit": ["ProfitLossForPeriod", "ProfitLossForThePeriod", "ProfitLossAfterTaxAndExtraordinaryItems", "ProfitLossAfterTax"],
     "eps_basic": ["BasicEarningsLossPerShareFromContinuingAndDiscontinuedOperations", "BasicEarningsLossPerShareFromContinuingOperations",
                   "BasicEarningsPerShareAfterExtraordinaryItems"],
     "eps_diluted": ["DilutedEarningsLossPerShareFromContinuingAndDiscontinuedOperations", "DilutedEarningsLossPerShareFromContinuingOperations",
                     "DilutedEarningsPerShareAfterExtraordinaryItems"],
-    "paid_up_equity": ["PaidUpValueOfEquityShareCapital"],
+    "paid_up_equity": ["PaidUpValueOfEquityShareCapital", "PaidUpEquityShareCapital", "PaidUpEquityCapital"],
     "operating_cash_flow": ["CashFlowsFromUsedInOperatingActivities"], "investing_cash_flow": ["CashFlowsFromUsedInInvestingActivities"],
     "financing_cash_flow": ["CashFlowsFromUsedInFinancingActivities"],
 }
@@ -848,8 +848,10 @@ class Database:
                   AND companies.ticker NOT IN (SELECT ticker FROM listed)""")
         self.classify()
         self.sectors_by_isin()
-        if changed or any(self.added.get(t) for t in ("financial_statements", "financial_facts", "shareholding", "companies")):
+        once = not self.con.execute("SELECT 1 FROM loaded_files WHERE path = 'insurers 1'").fetchall()  # insurers' results, read since 31 Dec 2026
+        if changed or once or any(self.added.get(t) for t in ("financial_statements", "financial_facts", "shareholding", "companies")):
             fast.refresh(self.con, changed)
+            self.con.execute("INSERT INTO loaded_files VALUES ('insurers 1', 0) ON CONFLICT DO NOTHING")
         # The marks of the layouts before it too: a delta window still open from before an update looks for its own, and would otherwise build it back.
         for n in range(3, int(LAYOUT.split()[1]) + 1):
             self.con.execute("INSERT INTO loaded_files VALUES (?, 0) ON CONFLICT DO NOTHING", [f"layout {n}"])

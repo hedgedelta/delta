@@ -466,6 +466,74 @@ def company(words: list[str]) -> tuple[str, str, dict]:
     return found[0][0], co["name"], co
 
 
+def _feed_worker(root: str, symbol: str, series: str, q, stop) -> None:
+    """The depth feed, in a process of its own: it asks NSE for the book every EVERY seconds and hands each look over.
+    The window only draws, so a slow query or a busy screen never holds up the book, and the feed writes its own log,
+    data/logs/hft-feed.log. This is the boundary where a compiled, co-located feed would plug in later: the same queue
+    of looks, from another program."""
+    import logging
+
+    from . import live_quote
+
+    logs = Path(root) / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(filename=logs / "hft-feed.log", level=logging.INFO, format="%(asctime)s %(message)s")
+    log = logging.getLogger("hft-feed")
+    log.info("start %s %s", symbol, series)
+    c = live_quote.clients(Path(root))
+    while not stop.is_set():
+        began = time.time()
+        try:
+            d = c.nse.quote(symbol, series=series)
+            q.put(from_nse(d, time.time() - began))
+        except Exception as e:  # noqa: BLE001 - the next look tries again
+            log.info("no answer: %s", type(e).__name__)
+            q.put(f"NSE did not answer ({type(e).__name__}); trying again")
+        stop.wait(max(EVERY - (time.time() - began), 0.2))
+    log.info("stop %s", symbol)
+
+
+class Feed:
+    """The feed process, seen from the window."""
+
+    def __init__(self, root: Path, symbol: str, series: str):
+        self.args, self.proc = (str(root), symbol, series), None
+
+    def start(self) -> bool:
+        import multiprocessing as mp
+
+        try:
+            ctx = mp.get_context("spawn")
+            self.q, self.halt = ctx.Queue(), ctx.Event()
+            self.proc = ctx.Process(target=_feed_worker, args=(*self.args, self.q, self.halt), daemon=True, name="hft-feed")
+            self.proc.start()
+            return True
+        except Exception:  # noqa: BLE001 - then a thread of this window does it
+            self.proc = None
+            return False
+
+    def take(self) -> list:
+        out = []
+        if self.proc is None:
+            return out
+        import queue
+
+        while True:
+            try:
+                out.append(self.q.get_nowait())
+            except queue.Empty:
+                return out
+            except Exception:  # noqa: BLE001
+                return out
+
+    def stop(self) -> None:
+        if self.proc is not None:
+            self.halt.set()
+            self.proc.join(3)
+            if self.proc.is_alive():
+                self.proc.terminate()
+
+
 def run(a) -> None:
     from . import live_quote
 
@@ -518,12 +586,13 @@ def run(a) -> None:
                 if not go_on:
                     break
         return summary(term)
-    c = live_quote.clients(root)
     con = store(root)
     stop = threading.Event()
     got: deque = deque()
+    feed = Feed(root, co["nse"], co.get("series_now") or "EQ")
 
-    def ask():
+    def ask():  # only when the feed process could not start: the same looks, from a thread of this window
+        c = live_quote.clients(root)
         while not stop.is_set():
             began = time.time()
             try:
@@ -533,11 +602,17 @@ def run(a) -> None:
                 term.note = f"NSE did not answer ({type(e).__name__}); trying again"
             stop.wait(max(EVERY - (time.time() - began), 0.2))
 
-    threading.Thread(target=ask, daemon=True).start()
+    if not feed.start():
+        threading.Thread(target=ask, daemon=True).start()
     try:
         with Live(term.screen(), console=app.out, auto_refresh=False, vertical_overflow="crop") as shown:
             go_on = True
             while go_on:
+                for x in feed.take():
+                    if isinstance(x, Book):
+                        got.append(x)
+                    else:
+                        term.note = x
                 while got:
                     b = got.popleft()
                     term.look(b)
@@ -554,6 +629,7 @@ def run(a) -> None:
         pass
     finally:
         stop.set()
+        feed.stop()
         con.close()
     summary(term)
 

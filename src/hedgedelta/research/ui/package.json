@@ -14,15 +14,20 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
     "@lezer/highlight": "^1.2.5",
+    "@sigma/edge-curve": "^3.1.0",
     "@tailwindcss/node": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
     "codemirror": "^6.0.2",
     "esbuild": "^0.28.2",
+    "graphology": "^0.26.0",
+    "graphology-communities-louvain": "^2.0.2",
+    "graphology-layout-forceatlas2": "^0.10.1",
     "lightweight-charts": "^5.4.0",
     "lucide-react": "^1.95.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sigma": "^3.0.3",
     "tailwindcss": "^4.3.5"
   }
 }

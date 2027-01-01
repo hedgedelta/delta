@@ -26,7 +26,17 @@ def choose(p, places: int, least: float):
 def trade(days, ask, picks, cost: float):
     """The value of many portfolios at the end of each day. picks: portfolio x decision x place.
 
-    Returns the values (starting at 1), what was turned over, what the costs took, and how many places held a share that stopped trading."""
+    Returns the values (starting at 1), what was turned over, what the costs took, and how many places held a share that stopped trading.
+    In Rust when delta's core is built (imc/native.py); trade_numpy gives the same numbers without it."""
+    from ... import native
+
+    fast = native.lab_trade(days.close, days.open, ask, picks, cost)
+    if fast is not None:
+        return fast
+    return trade_numpy(days, ask, picks, cost)
+
+
+def trade_numpy(days, ask, picks, cost: float):
     import numpy as np
 
     many, _, places = picks.shape

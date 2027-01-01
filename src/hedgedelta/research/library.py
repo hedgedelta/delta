@@ -286,10 +286,36 @@ def fetch_texts(root: Path, going=lambda: True, told=lambda t: None, most: int =
 
 
 def evidence(root: Path) -> dict:
-    """What the read papers study: for each signal, how many papers and which ones."""
+    """What the read papers study: for each signal, how many papers and which ones. Counted again only when a paper was
+    added or changed since the last count (tens of thousands of small files take seconds to read)."""
+    import os
+
+    folder = full_folder(root)
+    try:
+        with os.scandir(folder) as it:
+            names = [(e.name, e.stat().st_mtime_ns) for e in it if e.name.endswith(".json")]
+    except OSError:
+        names = []
+    mark = f"{len(names)}:{max((m for _, m in names), default=0)}:{len(SIGNALS)}"
+    cache = folder.parent / "evidence.json"
+    try:
+        kept = json.loads(cache.read_text(encoding="utf-8"))
+        if kept.get("mark") == mark:
+            return kept["evidence"]
+    except (OSError, ValueError, KeyError):
+        pass
+    got = _count_evidence(folder)
+    try:
+        cache.write_text(json.dumps({"mark": mark, "evidence": got}), encoding="utf-8")
+    except OSError:
+        pass
+    return got
+
+
+def _count_evidence(folder: Path) -> dict:
     out: dict[str, dict] = {k: {"papers": 0, "titles": []} for k in SIGNALS}
     read = 0
-    for f in full_folder(root).glob("*.json"):
+    for f in sorted(folder.glob("*.json")):
         try:
             d = json.loads(f.read_text(encoding="utf-8", errors="replace"))
         except (OSError, ValueError):

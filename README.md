@@ -25,13 +25,14 @@ Everything stays on your computer. delta has no server of its own and sends noth
 
 ![The delta menu](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/terminal-menu.svg)
 
-![HedgeDelta Research: a company, its links on the globe, and its price](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-company.jpg)
+![HedgeDelta Research: a company, its links, and its price](https://raw.githubusercontent.com/hedgedelta/delta/main/docs/images/research-company.jpg)
 
 <sub>Screenshots of the real program on made-up companies.</sub>
 
 ## What it does
 
 **Market data**
+* Every Indian index from NSE and BSE with returns, swing and falls, side by side, and indices of your own
 * Daily prices of every NSE and BSE share since 2015, adjusted for splits and bonuses, and live prices while the market is open
 * Block and bulk deals, futures and options, dividends, splits and bonuses, upcoming IPOs and FPOs with SEBI's offer documents
 * Results, financial statements (XBRL), shareholding, insiders, pledges and credit ratings, and every corporate filing with its text
@@ -48,9 +49,11 @@ Everything stays on your computer. delta has no server of its own and sends noth
 * Suggest: a portfolio on the efficient frontier for your risk, as diverse as it can be
 
 **HedgeDelta Research** (number 31, opens in your browser)
-* A globe of companies, directors, investors, projects and news, and how they connect
+* A map of companies, directors, investors, projects, sectors and news, and how they connect, coloured by sector
 * Papers from arXiv, Crossref and Quantocracy, the ideas they test, and how each idea did on Indian shares
 * A predictor that retrains itself as new papers and prices arrive
+* A notebook for the AI lab: a graph neural network and other models side by side, sector by sector, tuned and deployed
+* The market as a heat map by sector, an exchange-style price board, and a portfolio optimiser in n dimensions (least risk, most return per risk, a 3D surface)
 * The Lab: the whole predictor's code, in Python, C, C++ and Rust, to change, train and backtest on your own data
 * Ask me anything, answered from the database (with a local [Ollama](https://ollama.com) model if you have one)
 
@@ -75,16 +78,22 @@ delta-admin setup      # once: makes the first account, root, with a password yo
 delta                  # the menu
 ```
 
-Or download the source:
+`pip install "hedgedelta[all]"` adds the AI lab's libraries too (PyTorch, Optuna, Jupyter, Matplotlib).
+
+### From GitHub, everything in one step
 
 ```bash
 git clone https://github.com/hedgedelta/delta.git
 cd delta
-pip install .
 ```
 
-On Windows you can also run `install-windows.ps1` from the downloaded folder in PowerShell: it makes its own Python environment in
-that folder, installs delta into it and puts a **delta** shortcut on the desktop. On a Mac or Linux, `install.sh` does the same.
+Then on Windows double-click **Install delta.bat** (or run `install-windows.ps1` in PowerShell); on a Mac or Linux run `bash install.sh`.
+It makes a Python environment of its own in that folder, installs delta with every library it uses, asks you to make the first
+account (root), and on Windows puts a **delta** shortcut on the desktop. It starts brand new: no data and no accounts come with it;
+your data goes to `~/HedgeDelta` (or the folder in `HEDGEDELTA_HOME`). Add `-Light` (Windows) or `--light` (Mac, Linux) to leave
+out the AI lab's libraries.
+
+To update later: `git pull`, then run the installer again; your data and accounts stay.
 
 ### The first download
 
@@ -136,6 +145,7 @@ can't read the accounts or files on your computer. Forgot a password: `delta-adm
 * **Lab** in Research runs models in Python, and in C, C++ and Rust when a compiler is installed. Only root can run code there.
 * **Infrastructure** (number 28) keeps its projects in a PostgreSQL database of its own; install [PostgreSQL](https://www.postgresql.org/download/) and delta makes that database itself.
 * Weather forecasts with a neural network: `pip install "hedgedelta[weather]"`.
+* The AI lab (graph neural networks and other models side by side in a notebook, tuning with Optuna): `pip install "hedgedelta[lab]"`; `[all]` has everything.
 
 ## Commands
 
@@ -166,4 +176,4 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"     # on Windows: .ve
 
 The code is under the MIT licence (see LICENSE). The data it downloads is not: it belongs to NSE, BSE and the other sources, under their terms.
 
-Version 0.1.0.
+Version 0.2.0.

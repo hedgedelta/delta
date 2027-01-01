@@ -1,0 +1,21 @@
+"""One file a workspace, in the order of the tabs. Each registers itself with @add."""
+from . import dashboard  # noqa: F401
+from . import markets  # noqa: F401
+from . import research  # noqa: F401
+from . import economics  # noqa: F401
+from . import news  # noqa: F401
+from . import derivatives  # noqa: F401
+from . import quantlab  # noqa: F401
+from . import portfolio  # noqa: F401
+from . import trading  # noqa: F401
+from . import backtest  # noqa: F401
+from . import algo  # noqa: F401
+from . import screener  # noqa: F401
+from . import relations  # noqa: F401
+from . import surface  # noqa: F401
+from . import geopolitics  # noqa: F401
+from . import ma  # noqa: F401
+from . import chat  # noqa: F401
+from . import code  # noqa: F401
+from . import nodes  # noqa: F401
+from . import quantsuite  # noqa: F401

@@ -6,6 +6,7 @@ import { AreaSeries, LineSeries, createChart } from "lightweight-charts";
 import { BookOpen, Check, ExternalLink, FileText, Search, Sparkles, X } from "lucide-react";
 import { Wait, day, get, num, post } from "./bits.jsx";
 import { Folio } from "./folio.jsx";
+import { MarketTop, Optimiser } from "./market.jsx";
 
 const pct = (v, n = 1) => v == null ? "–" : (v > 0 ? "+" : "") + (v * 100).toFixed(n) + "%";
 const up = v => v == null ? "text-ink3" : v > 0 ? "text-up" : v < 0 ? "text-down" : "text-ink";
@@ -154,7 +155,7 @@ function WhatIf({ name, saved }) {
   </div>;
 }
 
-function Pnl() {
+export function Pnl() {
   const [x, setX] = useState(null), [pick, setPick] = useState(() => localStorage.getItem("pnlPick") || ""), [step, setStep] = useState(() => localStorage.getItem("pnlStep") || "day"), [m, setM] = useState(null), [open, setOpen] = useState(null), [wrong, setWrong] = useState("");
   // what is stored comes at once; a portfolio worked out the first time says so, and the card asks again until it is there
   const [ask, setAsk] = useState(0);
@@ -200,7 +201,7 @@ function Pnl() {
   </>;
 }
 
-function Machine({ s }) {
+export function Machine({ s }) {
   const [m, set] = useState(null), [open, setOpen] = useState(false);
   useEffect(() => { let on = true; get("machine").then(r => on && set(r)).catch(() => {}); return () => { on = false; }; }, [!s?.papers]);
   if (!m?.test) return null;
@@ -232,13 +233,9 @@ function Machine({ s }) {
 }
 
 export function Desk({ s }) {
-  const [x, set] = useState(null), [q, setQ] = useState(""), [pick, setPick] = useState(""), [only, setOnly] = useState(false), [paper, setPaper] = useState(null), [wrong, setWrong] = useState(null), [onIdea, setOnIdea] = useState([]);
-  useEffect(() => { let on = true; const t = setTimeout(() => get("papers", { q, idea: only ? pick : "" }).then(r => { if (on) { set(r); setWrong(null); } }).catch(e => on && setWrong(e.message)), q ? 160 : 0); return () => { on = false; clearTimeout(t); }; }, [q, pick, only, !s?.papers]);
-  const ideas = x?.ideas || [], ranked = ideas.filter(i => i.test).sort((a, b) => (b.test.better - a.test.better) || (b.test.year - a.test.year)), idea = ideas.find(i => i.key === pick) || ranked[0];
-  useEffect(() => { if (!pick && idea) setPick(idea.key); }, [idea, pick]);
-  useEffect(() => { let on = true; if (idea) get("papers", { idea: idea.key }).then(r => on && setOnIdea(r.papers)).catch(() => {}); return () => { on = false; }; }, [idea?.key, !s?.papers]);
-  if (wrong && !x) return <p className="p-6 text-ink3">That did not work: {wrong}</p>;
-  const t = idea?.test, [bg] = PASTEL[idea?.key] || ["#a9b8ff"], beat = ranked.filter(i => i.test.better >= .9).length;
+  const [x, set] = useState(null);
+  useEffect(() => { let on = true; get("papers", { q: "", idea: "" }).then(r => on && set(r)).catch(() => {}); return () => { on = false; }; }, [!s?.papers]);
+  const ranked = (x?.ideas || []).filter(i => i.test), beat = ranked.filter(i => i.test.better >= .9).length;
   return <div className="h-full overflow-auto">
     <div className="mx-auto flex max-w-[1500px] flex-col gap-5 p-5 lg:p-7">
       <header className="flex flex-wrap items-end gap-x-8 gap-y-3">
@@ -251,12 +248,23 @@ export function Desk({ s }) {
         </div>
       </header>
 
-      <Machine s={s} />
+      <MarketTop />
 
-      <section aria-label="Profit and loss" className="card px-5 pb-5 lg:px-7 lg:pb-6"><Pnl /></section>
+      <Optimiser />
+    </div>
+  </div>;
+}
 
-      <Folio s={s} />
-
+// The ideas from the papers, how each did, and the reading list (moved to Personal portfolio, Nik 1 Jan 2027)
+export function Ideas({ s }) {
+  const [x, set] = useState(null), [q, setQ] = useState(""), [pick, setPick] = useState(""), [only, setOnly] = useState(false), [paper, setPaper] = useState(null), [wrong, setWrong] = useState(null), [onIdea, setOnIdea] = useState([]);
+  useEffect(() => { let on = true; const t = setTimeout(() => get("papers", { q, idea: only ? pick : "" }).then(r => { if (on) { set(r); setWrong(null); } }).catch(e => on && setWrong(e.message)), q ? 160 : 0); return () => { on = false; clearTimeout(t); }; }, [q, pick, only, !s?.papers]);
+  const ideas = x?.ideas || [], ranked = ideas.filter(i => i.test).sort((a, b) => (b.test.better - a.test.better) || (b.test.year - a.test.year)), idea = ideas.find(i => i.key === pick) || ranked[0];
+  useEffect(() => { if (!pick && idea) setPick(idea.key); }, [idea, pick]);
+  useEffect(() => { let on = true; if (idea) get("papers", { idea: idea.key }).then(r => on && setOnIdea(r.papers)).catch(() => {}); return () => { on = false; }; }, [idea?.key, !s?.papers]);
+  if (wrong && !x) return <p className="p-6 text-ink3">That did not work: {wrong}</p>;
+  const t = idea?.test, [bg] = PASTEL[idea?.key] || ["#a9b8ff"], beat = ranked.filter(i => i.test.better >= .9).length;
+  return <div className="flex flex-col gap-5">
       <section aria-label="Ideas from the papers" className="flex gap-3 overflow-x-auto px-1 pt-1 pb-2">{!x ? <div className="w-full"><Wait /></div> : ideas.map((i, n) => <IdeaCard key={i.key} i={i} n={n} on={idea?.key === i.key} pick={() => setPick(i.key)} />)}</section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(360px,1fr)]">
@@ -292,7 +300,6 @@ export function Desk({ s }) {
           {x?.checked && <div className="mt-3 text-[11.5px] text-ink3">arXiv {num(x.by_source?.arXiv)} · Quantocracy {num(x.by_source?.Quantocracy)} · Turnleaf {num(x.by_source?.Turnleaf)} · SSRN {num(x.by_source?.SSRN)} · checked {x.checked}, again every 6 hours</div>}
         </section>
       </div>
-    </div>
     <AnimatePresence>{paper && <Paper p={paper} close={() => setPaper(null)} />}</AnimatePresence>
   </div>;
 }

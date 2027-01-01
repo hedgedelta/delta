@@ -146,6 +146,7 @@ def extra(con) -> None:
     con.execute("CREATE TABLE IF NOT EXISTS password_resets (user_id VARCHAR NOT NULL, reset_at TIMESTAMP NOT NULL DEFAULT current_localtimestamp(), method VARCHAR NOT NULL, approved_by VARCHAR)")
     con.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS list_locked BOOLEAN DEFAULT false")
     con.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR")
+    con.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS firebase_uid VARCHAR")  # set: Firebase checks this account's password and email
     con.execute("CREATE TABLE IF NOT EXISTS login_failures (user_id VARCHAR PRIMARY KEY, failures INTEGER NOT NULL, last_at DOUBLE NOT NULL)")
     con.execute("CREATE TABLE IF NOT EXISTS user_companies (user_id VARCHAR NOT NULL, ticker VARCHAR NOT NULL, added_at TIMESTAMP NOT NULL DEFAULT current_localtimestamp(), added_by VARCHAR, PRIMARY KEY (user_id, ticker))")
 
@@ -390,8 +391,21 @@ def register() -> None:
     if taken:
         raise Stop(f"The ID '{name}' is already taken" + (f" (as {taken})" if taken != name else "") + ". Choose another one.")
     email = ask_email("Email: ")
-    create(name, new_password("Password: "), email=email)
-    out.print("Account created. You can log in now.", style="green")
+    password = new_password("Password: ")
+    from . import firebase_auth as fb
+
+    if not fb.on():
+        create(name, password, email=email)
+        out.print("Account created. You can log in now.", style="green")
+        return
+    try:
+        got = fb.sign_up(email, password)
+    except fb.FirebaseError as e:
+        raise Stop(str(e)) from None
+    create(name, password, email=email)
+    with table() as con:
+        con.execute("UPDATE users SET firebase_uid = ? WHERE user_id = ?", [got["localId"], name])
+    out.print(f"Account created. Firebase sent a link to {email}: open it to verify the email, then log in. Look in spam too.", style="green")
 
 
 def reset() -> bool:
@@ -401,6 +415,16 @@ def reset() -> bool:
     name = question("ID: ")
     with table() as con:
         name, its_role = need(con, name)
+        uid, mail = con.execute("SELECT firebase_uid, email FROM users WHERE user_id = ?", [name]).fetchone()
+    if uid:
+        from . import firebase_auth as fb
+
+        try:
+            fb.reset(mail)
+        except fb.FirebaseError as e:
+            raise Stop(str(e)) from None
+        out.print(f"Firebase sent a link to reset the password to {starred_mail(mail)}. Choose the new one there, then log in with it.", style="green")
+        return True
     left, by, current = TRIES, None, None
     while True:
         if by is None:
@@ -484,12 +508,23 @@ def login() -> bool:
         pass  # say so now if the accounts cannot be read
     for left in range(TRIES - 1, -1, -1):
         try:
-            name = question("ID: ")
+            from . import firebase_auth
+
+            name = question("ID or email: " if firebase_auth.on() else "ID: ")
             password = secret("Password: ")
         except (EOFError, KeyboardInterrupt):
             print(file=sys.stderr)
             raise Cancelled from None
-        if got := check(name, password):
+        # The password is checked here, on this computer (Nik, 31 Dec 2026). Firebase is asked only after the third wrong one:
+        # it may know a password changed through its reset link, and it can send that link.
+        got = check(user_of(name), password)
+        if not got and not left:
+            got = firebase_check(name, password) or None
+            if not got and firebase_account(name):
+                offer_reset(name)
+                return False
+        if got:
+            name = user_of(name)
             user, role = name, got
             from .app import out
 
@@ -507,6 +542,89 @@ def login() -> bool:
             return True
         err.print("Wrong ID or password." + (f" {left} {'try' if left == 1 else 'tries'} left." if left else ""), style="red")
     return False
+
+
+def user_of(name: str) -> str:
+    """The ID of an ID or an email."""
+    if "@" not in name:
+        return name
+    with table() as con:
+        row = con.execute("SELECT user_id FROM users WHERE lower(email) = lower(?)", [name]).fetchone()
+    return row[0] if row else name
+
+
+def firebase_account(name: str) -> tuple | None:
+    """(firebase uid, email) of an account Firebase checks; None for the others, and when Firebase is off."""
+    from . import firebase_auth as fb
+
+    if not fb.on():
+        return None
+    with table() as con:
+        extra(con)
+        row = con.execute("SELECT firebase_uid, email FROM users WHERE user_id = ? AND firebase_uid IS NOT NULL", [user_of(name)]).fetchone()
+    return row
+
+
+def firebase_check(name: str, password: str) -> str | None:
+    """Asked only after three wrong passwords here: the role if Firebase takes the password (one changed through its reset link)
+    and the email is verified; "" when it is not verified yet; None otherwise. Local accounts (root, those from before) are not asked."""
+    from . import firebase_auth as fb
+    from .app import Stop, err, out
+
+    acc = firebase_account(name)
+    if not acc:
+        return None
+    uid, mail = acc
+    try:
+        got = fb.sign_in(mail, password)
+    except fb.FirebaseError as e:
+        if "Wrong email or password" in str(e):
+            return None
+        raise Stop(str(e)) from None
+    if got.get("localId") != uid:
+        return None
+    if not got["emailVerified"]:
+        err.print(f"The email {starred_mail(mail)} is not verified yet. Open the link Firebase sent, then log in again.", style="red")
+        try:
+            if question("Send the link again? (y/n): ").lower().startswith("y"):
+                fb.resend(got["idToken"])
+                out.print("Sent. Look in spam too.", style="green")
+        except fb.FirebaseError as e:
+            err.print(str(e), style="red")
+        return ""
+    name = user_of(name)
+    with table() as con:
+        row = con.execute("SELECT user_pass, role FROM users WHERE user_id = ?", [name]).fetchone()
+    if not same(password, row[0]):  # changed through Firebase's reset link: the local hash follows
+        store(name, hashed(password), "firebase reset link")
+    try:
+        fb.save_me(name, mail, got["idToken"])
+    except fb.FirebaseError as e:
+        err.print(f"Logged in, but the account's row in SQL Connect was not written: {e}", style="#d8c39a")
+    return row[1]
+
+
+def offer_reset(name: str) -> None:
+    """After three wrong passwords: the reset link of Firebase, to the account's email, if wanted."""
+    from . import firebase_auth as fb
+    from .app import err, out
+
+    uid, mail = firebase_account(name)
+    err.print("Three wrong passwords.", style="red")
+    try:
+        if question(f"Send a link to reset the password to {starred_mail(mail)}? (y/n): ").lower().startswith("y"):
+            fb.reset(mail)
+            out.print("Sent. Choose the new password there, then log in with it. Look in spam too.", style="green")
+    except fb.FirebaseError as e:
+        err.print(str(e), style="red")
+    except Cancelled:
+        pass
+
+
+def starred_mail(mail: str) -> str:
+    """ra***@gmail.com: enough to know which address, not enough to read it off a screen."""
+    local, _, domain = (mail or "").partition("@")
+    return (local[:2] + "***@" + domain) if domain else "your email"
 
 
 def logout() -> None:

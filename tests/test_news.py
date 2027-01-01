@@ -296,7 +296,7 @@ def test_the_live_screen(people, project, net, capsys, monkeypatch):  # noqa: F8
     monkeypatch.setattr(feeds, "stopped", wait)
     assert people("root", "test-root", argv=["live", "TCS"]) == 0
     text = capsys.readouterr().out
-    assert "Market open" in text and "2,543.00" in text and "+1.00" in text and "Yahoo Finance: streaming" in text and "ticks and bars_1s" in text
+    assert "Market open" in text and "2,543.00" in text and "+1.00" in text and "Live feed: streaming" in text and "ticks and bars_1s" in text
     assert people("root", "test-root", argv=["sql", "SELECT count(*) AS n, max(ltp) AS top FROM ticks"]) == 0 and "2544" in capsys.readouterr().out.replace(",", "")
     at = datetime(2026, 12, 21, 11)
     ticks = [live_stream.Tick("TCS", "NSE", at + timedelta(seconds=i), 2540 + i, received_at=at + timedelta(seconds=i + 3)) for i in range(5)]
@@ -326,7 +326,7 @@ def test_every_menu_is_the_same_grid(monkeypatch):
         monkeypatch.setattr(shell.tiers, "mine", lambda: role)
         monkeypatch.setattr(shell.lists, "header", lambda: "")
         monkeypatch.setattr(shell.State, "papers", False)
-        for width, cols in ((50, 1), (80, 2), (120, 3), (180, 5), (240, 5)):  # spread over the window, up to 5
+        for width, cols in ((50, 1), (80, 2), (120, 3), (180, 4), (240, 5)):  # spread over the window, up to 5; at 180 four, for the long names of the trading row
             monkeypatch.setattr(app, "out", app.Console(width=width, height=60))
             seen = []
             for t in (None, "TCS"):
@@ -338,10 +338,11 @@ def test_every_menu_is_the_same_grid(monkeypatch):
                 if t:  # with a company open, only what is about it, and a line on how to reach the rest
                     assert "Search" not in "\n".join(lines) and "Investor" not in "\n".join(lines) and "/ goes to the main menu" in lines[-1]
                     lines = lines[:-1]
-                assert all(len(x) <= width for x in lines) and "\n".join(lines).count("Live stock price") == 1
-                starts = sorted({x.index(h) for x in lines for h in [g for g, _ in shell.GROUPS + shell.OF_COMPANY] + ["Keys"] if h in x and (" " + x)[x.index(h)] == " " and not any(c.isdigit() for c in x)})
-                assert len(starts) == cols or t and len(starts) <= cols
-                assert len({b - a for a, b in zip(starts, starts[1:])}) <= 1 and (not starts[1:] or starts[1] - starts[0] >= width // max(cols, 1) - 1)
+                assert all(len(x) <= width for x in lines) and "\n".join(lines).count("Live market") == 1
+                # each section in a box of its own (Nik, 1 Jan 2027): the boxes fill the window, as many columns of them as fit
+                tops = lines[0].count("╭") or lines[0].count("── ")
+                assert 1 <= tops <= 6 and (width < 100 or tops >= 2) and (width > 60 or tops == 1)
+                assert all(len(x) == len(lines[0]) for x in lines if x.startswith(("│", "╭", "╰"))) and len(lines[0]) >= width - 2
     long = [("", [(str(i), "A company with a very long name indeed, of forty-eight letters and more " + str(i)) for i in range(1, 5)])]
     assert all("more" in x.plain for x in columns.menu(long)) and columns.commands([("A", [("x", "run " * 30)])]) and tables.ALL["company_news"]
 

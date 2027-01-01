@@ -179,8 +179,53 @@ def chart(root: Path, t: str) -> list:
 
 
 def _chart(root: Path, t: str) -> list:
-    con = ram.market(root, 5)
+    """With open, high and low too where the market file can be read now (the copy in memory has the closes only), adjusted like
+    the close: [day, close, value traded, open, high, low, shares traded]."""
+    from . import build
+
     try:
-        return [[str(d), round(c, 4), v] for d, c, v in con.execute("SELECT date, adj_close, turnover FROM returns WHERE ticker = ? AND adj_close > 0 AND date > (SELECT max(date) - INTERVAL 5 YEAR FROM returns) ORDER BY date", [t]).fetchall()]
+        con = build.market(root, 3)
+        try:
+            rows = con.execute("""SELECT r.date, r.adj_close, r.turnover, d.open, d.high, d.low, d.close, d.volume FROM returns r
+                LEFT JOIN daily_prices d ON d.ticker = r.ticker AND d.date = r.date
+                  AND d.exchange = coalesce((SELECT 'NSE' FROM daily_prices WHERE ticker = ? AND exchange = 'NSE' LIMIT 1), d.exchange)
+                WHERE r.ticker = ? AND r.adj_close > 0 AND r.date > (SELECT max(date) - INTERVAL 5 YEAR FROM returns) ORDER BY r.date""", [t, t]).fetchall()
+        finally:
+            con.close()
+        out, seen = [], set()
+        for d, c, v, o, h, lo, raw, vol in rows:
+            if d in seen:
+                continue
+            seen.add(d)
+            k = c / raw if raw else None
+            if k and o and h and lo:
+                out.append([str(d), round(c, 4), v, round(o * k, 4), round(max(h * k, c), 4), round(min(lo * k, c), 4), vol])
+            else:
+                out.append([str(d), round(c, 4), v])
+        return out
+    except Exception:  # noqa: BLE001  the file is being written: the closes from the copy
+        con = ram.market(root, 5)
+        try:
+            return [[str(d), round(c, 4), v] for d, c, v in con.execute("SELECT date, adj_close, turnover FROM returns WHERE ticker = ? AND adj_close > 0 AND date > (SELECT max(date) - INTERVAL 5 YEAR FROM returns) ORDER BY date", [t]).fetchall()]
+        finally:
+            con.close()
+
+
+BENCH = ("Nifty 50", "Nifty Bank", "Nifty IT", "Nifty Midcap 100", "Nifty Smallcap 100", "Nifty Next 50")
+
+
+def bench(root: Path, name: str) -> list:
+    """[day, close] of an index for five years, to lay beside a share's price."""
+    if name not in BENCH:
+        raise ValueError("unknown index")
+    return ram.kept.get(root, ("bench", name), lambda: _bench(root, name))
+
+
+def _bench(root: Path, name: str) -> list:
+    from . import build
+
+    con = build.market(root, 5)
+    try:
+        return [[str(d), round(c, 4)] for d, c in con.execute("SELECT date, max(close) FROM index_prices WHERE index_name = ? AND close > 0 AND date > current_date - INTERVAL 5 YEAR GROUP BY 1 ORDER BY 1", [name]).fetchall()]
     finally:
         con.close()

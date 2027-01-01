@@ -264,10 +264,12 @@ def test_tables_stand_in_a_border(monkeypatch, width):
     monkeypatch.setattr(app, "out", out)
     for x in app.grid(["Date", "Number", "Long text"], rows)[1]:
         out.print(x, soft_wrap=isinstance(x, app.Text))
-    lines = [x for x in out.file.getvalue().splitlines() if not x.startswith(("Row ", "Table t"))]
-    assert all(x.startswith("=") and x.rstrip().endswith("=") and len(x.rstrip()) <= width for x in lines) and "2026-12-18" in lines[3 if width > 30 else 1]
-    if width > 30:  # one table, also where it is printed in pieces
-        assert len({len(x.rstrip()) for x in lines}) == 1 and sum(set(x.strip()) == {"="} for x in lines) == 3
+    text = out.file.getvalue().split("╭─ SQL")[0]  # the SQL box under it, on its own
+    lines = [x for x in text.splitlines() if not x.startswith("Row ")]
+    assert all(x[:1] in "╭│├╰" and x.rstrip()[-1:] in "╮│┤╯" and len(x.rstrip()) <= width for x in lines) and "2026-12-18" in lines[3 if width > 30 else 1]
+    if width > 30:  # one copper box, also where it is printed in pieces: top, the rule under the header, bottom
+        assert len({len(x.rstrip()) for x in lines}) == 1 and sum(x[:1] in "╭├╰" for x in lines) == 3
+    assert "select * from t" in out.file.getvalue()
     assert out.file.getvalue().count("words") == 60 * 12
 
 
@@ -410,7 +412,7 @@ def test_sql_on_the_tables_shown():
     rows = [("2026-12-23", "SILLVERTON.NS", "Sell bulk", 10.35), ("2026-12-21", "ADANIENT", "Sell bulk", 4837.55)]
     shown = [x.plain for x in app.grid(["Date", "Ticker", "Deal", "₹ crore"], rows)[1] if hasattr(x, "plain")]
     name = app.SORTABLE["name"]
-    assert shown[0].startswith(f"Table {name}")
+    assert any(f"select * from {name}" in x for x in shown)  # its name, in the SQL line under it
     parts, said = app.ask_table('select * from here where Tickr = "SILLVERTON.NS"')
     assert said.startswith("1 rows") and "Tickr taken as Ticker" in said and any("SILLVERTON.NS" in getattr(x, "plain", "") for x in parts)
     parts, said = app.ask_table(f'select sum("₹ crore") as total from {name}')
@@ -798,3 +800,21 @@ def test_a_name_not_found_says_it_applied_and_what_runs_in_the_background(tmp_pa
     assert "has applied to list: red herring prospectus 23 Dec 2026; draft prospectus 23 Sep 2025" in said and "Rebuilding the database ▰▰▰▰▰▰▱▱▱▱ 65%" in said
     assert background.bar_note() == "⟳ Rebuilding the database ▰▰▰▰▰▰▱▱▱▱ 65%"
     assert background.not_found("nothing like it") .startswith("In the background now:")
+
+
+def test_insurers_get_revenue_profit_and_shares_from_their_own_filings():
+    """Life and general insurers file in their own taxonomy, with no EPS and no face value: their market cap comes from the listed face value."""
+    import duckdb
+
+    from hedgedelta import fast
+
+    c = duckdb.connect()
+    c.execute("CREATE TABLE financial_facts (ticker VARCHAR, source_file VARCHAR, nature VARCHAR, element VARCHAR, context VARCHAR, period_start DATE, period_end DATE, dimensions VARCHAR, value DOUBLE)")
+    c.execute("""CREATE TABLE financial_statements (ticker VARCHAR, nature VARCHAR, period_end DATE, months INTEGER, source_file VARCHAR, filed_at TIMESTAMP, revenue DOUBLE,
+                 total_income DOUBLE, net_profit DOUBLE, profit_before_tax DOUBLE, paid_up_equity DOUBLE, eps_basic DOUBLE, PRIMARY KEY (ticker, nature, period_end, months))""")
+    gi = "INTEGRATED_FILING_GI_1_16102026073544_WEB.xml"
+    c.executemany("INSERT INTO financial_facts VALUES ('GENINS', ?, NULL, ?, 'c', ?, '2026-09-30', NULL, ?)", [
+        (gi, "PremiumEarned", "2026-07-01", 665e8), (gi, "ProfitLossAfterTax", "2026-07-01", 94.6e8), (gi, "PaidUpEquityCapital", None, 49.96e8)])
+    for sql in fast.INSURERS * 2:
+        c.execute(sql)
+    assert c.execute("SELECT ticker, months, revenue, net_profit, paid_up_equity FROM financial_statements").fetchall() == [("GENINS", 3, 665e8, 94.6e8, 49.96e8)]

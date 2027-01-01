@@ -58,8 +58,10 @@ q AS (SELECT ticker, nature, period_end, revenue, net_profit, row_number() OVER 
 year AS (SELECT ticker, nature, max(period_end) AS results_to, sum(revenue) AS revenue_12m, sum(net_profit) AS net_profit_12m, count(net_profit) AS quarters FROM q WHERE n <= 4
          GROUP BY 1, 2 HAVING count(*) = 4 AND max(period_end) - min(period_end) < 300 QUALIFY row_number() OVER (PARTITION BY ticker ORDER BY max(period_end) DESC, nature = 'Consolidated' DESC) = 1),
 face AS (SELECT source_file, any_value(value) AS face FROM financial_facts WHERE element = 'FaceValueOfEquityShareCapital' AND value > 0 GROUP BY 1),
-sh AS (SELECT s.ticker, s.period_end, s.paid_up_equity / f.face AS shares FROM financial_statements s JOIN face f USING (source_file) WHERE s.paid_up_equity > 0
-         AND s.paid_up_equity / f.face / nullif(s.net_profit / nullif(s.eps_basic, 0), 0) BETWEEN 0.5 AND 2  -- some filings give a wrong unit
+sh AS (SELECT s.ticker, s.period_end, s.paid_up_equity / coalesce(f.face, c.face_value) AS shares FROM financial_statements s LEFT JOIN face f USING (source_file) JOIN companies c USING (ticker)
+         WHERE s.paid_up_equity > 0 AND coalesce(f.face, c.face_value) > 0
+         AND (s.eps_basic IS NULL AND s.source_file LIKE 'INTEGRATED_FILING_%I_%'  -- insurers give no earnings per share and no face value: the listed face value
+              OR s.paid_up_equity / f.face / nullif(s.net_profit / nullif(s.eps_basic, 0), 0) BETWEEN 0.5 AND 2)  -- some filings give a wrong unit
        QUALIFY row_number() OVER (PARTITION BY ticker ORDER BY period_end DESC, nature = 'Consolidated' DESC, months) = 1),
 now AS (SELECT sh.ticker, shares / coalesce(arg_min(a.split_bonus_factor, a.ex_date) FILTER (a.ex_date > sh.period_end), 1) AS shares
         FROM sh LEFT JOIN price_adjustments a ON a.ticker = sh.ticker AND a.exchange = (SELECT min(b.exchange) FROM price_adjustments b WHERE b.ticker = sh.ticker) GROUP BY sh.ticker, shares),
@@ -70,8 +72,38 @@ SELECT px.ticker, c.company_name, c.instrument_type, c.sector, px.date, px.close
 FROM px CROSS JOIN top JOIN companies c USING (ticker) LEFT JOIN hl USING (ticker) LEFT JOIN year USING (ticker) LEFT JOIN now USING (ticker) LEFT JOIN hold USING (ticker)"""
 
 
+# Insurers file in their own taxonomy (life: LI, general: GI); statements loaded before it was known lack revenue, profit and capital,
+# and those of general insurers are missing. Filled from their facts: a cheap step that changes nothing once done.
+_INS = """(SELECT ticker, coalesce(any_value(nature), 'Standalone') AS nature, source_file, period_end, round(date_diff('day', period_start, period_end) / 30.4)::INTEGER AS months,
+        coalesce(max(value) FILTER (element = 'NetPremiumIncome'), max(value) FILTER (element = 'PremiumEarned')) AS revenue,
+        coalesce(max(value) FILTER (element = 'ProfitLossAfterTaxAndExtraordinaryItems'), max(value) FILTER (element = 'ProfitLossAfterTax')) AS net_profit,
+        coalesce(max(value) FILTER (element = 'ProfitLossBeforeTax'), max(value) FILTER (element = 'ProfitOrLossBeforeTax')) AS pbt,
+        max(value) FILTER (element = 'Income') AS total_income
+      FROM financial_facts WHERE (source_file LIKE 'INTEGRATED_FILING_LI_%' OR source_file LIKE 'INTEGRATED_FILING_GI_%') AND dimensions IS NULL
+        AND period_start IS NOT NULL AND value IS NOT NULL GROUP BY ticker, source_file, period_start, period_end) x
+  LEFT JOIN (SELECT source_file, period_end, coalesce(max(value) FILTER (element = 'PaidUpEquityShareCapital'), max(value) FILTER (element = 'PaidUpEquityCapital')) AS paid
+      FROM financial_facts WHERE (source_file LIKE 'INTEGRATED_FILING_LI_%' OR source_file LIKE 'INTEGRATED_FILING_GI_%') AND dimensions IS NULL AND period_start IS NULL GROUP BY ALL) k
+  USING (source_file, period_end)"""
+INSURERS = [f"""
+UPDATE financial_statements s SET revenue = coalesce(s.revenue, y.revenue), net_profit = coalesce(s.net_profit, y.net_profit),
+       profit_before_tax = coalesce(s.profit_before_tax, y.pbt), paid_up_equity = coalesce(s.paid_up_equity, y.paid)
+FROM (SELECT * FROM {_INS}) y
+WHERE s.source_file = y.source_file AND s.period_end = y.period_end AND s.months = y.months
+  AND (s.revenue IS NULL AND y.revenue IS NOT NULL OR s.net_profit IS NULL AND y.net_profit IS NOT NULL OR s.paid_up_equity IS NULL AND y.paid IS NOT NULL)""",
+f"""
+INSERT INTO financial_statements BY NAME
+SELECT ticker, nature, period_end, months, source_file, try_strptime(regexp_extract(source_file, '_(\\d{{14}})[_.]', 1), '%d%m%Y%H%M%S') AS filed_at,
+       revenue, total_income, net_profit, pbt AS profit_before_tax, paid AS paid_up_equity
+FROM {_INS}
+WHERE coalesce(revenue, net_profit) IS NOT NULL AND months IN (3, 6, 9, 12)
+QUALIFY row_number() OVER (PARTITION BY ticker, nature, period_end, months ORDER BY source_file DESC) = 1
+ON CONFLICT DO NOTHING"""]
+
+
 def refresh(con, prices: bool) -> None:
     """Bring the tables in line. `prices`: prices, dividends or splits changed too."""
+    for sql in INSURERS:
+        con.execute(sql)
     for table, sql in (("returns", RETURNS), ("trading_calendar", CALENDAR), ("latest", LATEST)):
         if not prices and table != "latest":
             continue

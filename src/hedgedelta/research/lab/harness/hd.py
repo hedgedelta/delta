@@ -151,3 +151,22 @@ def show(result: dict | None = None, inputs: dict | None = None, picks: list | N
         out["notes"] = str(notes)[:2000]
     print("\x02" + json.dumps(out, default=lambda x: x.item() if hasattr(x, "item") else str(x)), flush=True)
     sys.stdout.flush()
+
+
+def deploy(name: str, scores: pd.DataFrame, metrics: dict | None = None, params: dict | None = None, month: str | None = None) -> dict:
+    """Keep a model's ranks of today, for delta and the research page: scores needs ticker and score (place 0-100 is worked out if missing).
+    Written to data/lab/deployed/<name>.json; the last one of a name is the one shown."""
+    from datetime import datetime
+    from pathlib import Path
+
+    folder = Path(ROOT) / "lab" / "deployed"
+    folder.mkdir(parents=True, exist_ok=True)
+    s = scores.copy()
+    if "place" not in s:
+        s["place"] = (s["score"].rank(pct=True) * 100).round().astype(int)
+    key = re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_")[:60] or "model"
+    out = {"name": name, "key": key, "at": datetime.now().isoformat(timespec="seconds"), "month": month, "metrics": metrics or {}, "params": params or {},
+           "ranks": {str(t): {"score": round(float(v), 5), "place": int(p)} for t, v, p in zip(s["ticker"], s["score"], s["place"])}}
+    (folder / f"{key}.json").write_text(json.dumps(out, default=str), encoding="utf-8")
+    say(f"Deployed {name}: {len(out['ranks'])} shares ranked")
+    return {"name": name, "file": str(folder / f"{key}.json"), "shares": len(out["ranks"])}

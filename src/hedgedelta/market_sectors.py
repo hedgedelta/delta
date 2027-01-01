@@ -98,14 +98,35 @@ def overview(items: list[dict]) -> dict[str, list[dict]]:
     app.out.print()
     app.out.print(Text.assemble(("Not shares", f"bold {app.LIME}"), ("  funds, bonds and the rest", "dim")))
     app.emit(app.grid(["No", "Kind", "What is there"], [(len(sectors) + n, k, w) for n, (k, w) in enumerate(rest, 1)])[1])
+    app.out.print()
+    app.out.print(Text.assemble(("Every kind of investment", f"bold {app.LIME}"), ("  where each is in delta", "dim")))
+    app.emit(app.grid(["Kind", "Where", "What"], KINDS_OF_INVESTMENT)[1])
     return sectors
 
 
-def sector(name: str, group: list[dict]) -> None:
+# The usual list of what one can invest in, and where delta has each; what has no public source says so.
+KINDS_OF_INVESTMENT = [
+    ("Stocks", "sectors, or 2 Search", "every share on NSE and BSE, by sector; themes too: sectors solar"),
+    ("Commodities", "sectors gold, sectors etf", "sovereign gold bonds, gold and silver ETFs; electronic gold receipts in the table gold_receipts; MCX futures are not in delta yet"),
+    ("IPOs", "33 Upcoming IPO and FPO", "upcoming and recent issues, and what their offer documents say"),
+    ("F&O", "11 Futures, 12 Options", "futures and options on NSE"),
+    ("Bonds", "sectors bonds, gsec, sdl, tbill", "listed bonds and NCDs, government securities, state loans, treasury bills, with yields"),
+    ("MLD", "sectors bonds", "market-linked debentures that are listed are among the bonds, their names with MLD; few are"),
+    ("Mutual funds", "sectors funds", "every scheme from AMFI, by class and category, with returns"),
+    ("REITs and InvITs", "sectors reit, sectors invit", "listed real estate and infrastructure trusts"),
+    ("Insurance", "sectors insurance", "the listed insurers as shares; policies themselves have no public price list"),
+    ("Loans", "not in delta", "a loan is borrowed, not bought; no public market"),
+    ("Corporate FDs", "not in delta", "each company sets its own rate; there is no public list to download"),
+    ("AIF", "not in delta", "funds for large investors; SEBI publishes only totals"),
+    ("PMS", "not in delta", "SEBI publishes monthly figures per manager; not downloaded yet"),
+]
+
+
+def sector(name: str, group: list[dict], theme_of: bool = False) -> None:
     """One sector: its industries, then each industry's companies under their basic industry, side by side."""
     total = sum(x["cap"] or 0 for x in group)
     industries = by(group, "industry")
-    macro = next((x["macro"] for x in group if x["macro"]), "")
+    macro = "" if theme_of else next((x["macro"] for x in group if x["macro"]), "")
     app.out.print()
     app.out.print(Text.assemble((name, f"bold {app.LIME}"), (f"  {macro + ' · ' if macro and macro != name else ''}{len(group):,} companies in {len(industries)} industries", "dim")))
     app.emit(app.grid(*summary(industries, "Industry", total))[1])
@@ -117,7 +138,7 @@ def sector(name: str, group: list[dict]) -> None:
         held = {}
     mine = [x for x in group if x["ticker"] in held]
     if mine:
-        app.out.print(Text.assemble(("  In your portfolios: ", "dim"), ", ".join(f"{x['ticker']} ({', '.join(held[x['ticker']])})" for x in mine), soft_wrap=True))
+        app.out.print(Text.assemble(("  In your portfolios: ", "dim"), ", ".join(f"{x['ticker']} ({', '.join(held[x['ticker']])})" for x in mine)), soft_wrap=True)
         cols.append("In your portfolio")
     for industry, members in industries.items():
         table = []
@@ -192,7 +213,7 @@ def others(con) -> list[tuple]:
     return out
 
 
-def fund_pages(pick: str) -> None:
+def fund_pages(pick: str, ask: bool = True) -> None:
     """Mutual funds: the classes, then every category of the ones asked for, one line per fund, the best year first."""
     from . import funds
 
@@ -202,6 +223,13 @@ def fund_pages(pick: str) -> None:
             funds.record(app.data())
         df = schemes()
     one = one_per_fund(df)
+    every = [c for c in funds.CLASSES if c in set(one["asset_class"])]
+    if pick.strip().isdigit():  # a class by its number in the table
+        n = int(pick.strip())
+        if not 1 <= n <= len(every):
+            raise app.Stop(f"Type a class number from 1 to {len(every)}, or a category such as small cap, liquid or ELSS.")
+        pick = every[n - 1]
+        one = one[one["asset_class"] == pick]  # that class alone, not the categories elsewhere with its word in them
     words = pick.lower().split()
     if words:  # 'equity', 'small cap', 'parag parikh'
         text = " ".join(words)
@@ -215,11 +243,27 @@ def fund_pages(pick: str) -> None:
     app.out.print(Text.assemble((FUNDS, f"bold {app.LIME}"), (f"  every scheme in India, as AMFI lists it; NAVs of {df['nav_date'].max():%d %b %Y}. One line per fund: "
                                                                "the Direct plan, growth option where there is one. Returns over 3 and 5 years are a year.", "dim")))
     classes = [c for c in funds.CLASSES if c in set(one["asset_class"])]
-    cols = ["Class", "Categories", "Funds", "Fund houses", "Median 1m %", "Median 1y %", "Median 3y % a year", "Median 5y % a year"]
-    app.emit(app.grid(cols, [(c, g["category"].nunique(), len(g), g["house"].nunique(), med(g["ret_1m"]), med(g["ret_1y"]), med(g["ret_3y"]), med(g["ret_5y"]))
+    cols = ["No", "Class", "Categories", "Funds", "Fund houses", "Median 1m %", "Median 1y %", "Median 3y % a year", "Median 5y % a year"]
+    app.emit(app.grid(cols, [(every.index(c) + 1, c, g["category"].nunique(), len(g), g["house"].nunique(), med(g["ret_1m"]), med(g["ret_1y"]), med(g["ret_3y"]), med(g["ret_5y"]))
                              for c in classes for g in [one[one["asset_class"] == c]]])[1])
     if not words:
-        app.out.print(Text("sectors funds equity, sectors funds small cap, sectors funds liquid or sectors funds hdfc: the funds themselves.", "dim"))
+        app.out.print(Text("A class by its number or name, a category such as small cap, liquid or ELSS, a fund or a fund house: the funds themselves. "
+                           "Also from the menu: sectors funds small cap.", "dim"))
+        if ask and sys.stdin.isatty() and sys.stdout.isatty():
+            from . import shell
+
+            while True:  # choose one after another, then Enter to go back to the sectors
+                try:
+                    pick = shell.ask("Funds: a class number, a category, a fund or a fund house (Enter or b to go back)", "", enter="back")
+                except shell.Back:
+                    return
+                if not pick:
+                    return
+                try:
+                    fund_pages(pick, ask=False)
+                except app.Stop as e:
+                    app.err.print(Text(str(e), "red"))
+                app.out.print()
         return
     cols = ["Fund", "Fund house", "Plan", "NAV ₹", "1m %", "1y %", "3y % a year", "5y % a year", "Type"]
     for c in classes:
@@ -326,6 +370,26 @@ def kind_page(con, name: str, kind: str, live: bool = True) -> None:
         app.emit(app.grid(cols, [(t, n, cl, pct(d), pct(mo), pct(y), crore(tv)) for t, n, i, c, m, cl, d, mo, y, tv, _ in rows])[1])
 
 
+# Themes the exchanges do not class as a sector: companies found by words in their names, plus large ones whose names do not say it.
+THEMES = {
+    "solar": ("Solar and renewable power", ("solar", "photovolt", "renewab", "green energ", "wind energ", "inox wind", "indowind"),
+              {"WAAREEENER", "PREMIERENE", "SUZLON", "WEBELSOLAR", "WAAREEINDO"}, {"Explosives", "Pharmaceuticals"}),
+}
+THEMES["insurance"] = ("Insurers", ("insurance", "assurance"), set(), set())
+THEMES["insurers"] = THEMES["insurance"]
+for _w in ("renewable", "renewables", "green", "wind", "solar power", "clean energy"):
+    THEMES[_w] = THEMES["solar"]
+
+
+def theme(items: list[dict], pick: str) -> tuple[str, list[dict]] | None:
+    """A theme by name: its title and companies, or None."""
+    t = THEMES.get(pick.strip().lower())
+    if not t:
+        return None
+    title, words, also, not_in = t
+    return title, [x for x in items if (x["ticker"] in also or any(w in x["name"].lower() for w in words)) and x["basic"] not in not_in]
+
+
 def find(sectors: dict[str, list[dict]], pick: str) -> list[str]:
     names = list(sectors)
     p = pick.strip()
@@ -338,7 +402,7 @@ def find(sectors: dict[str, list[dict]], pick: str) -> list[str]:
     if not hits:  # an industry or basic industry: its sector
         hits = list(dict.fromkeys(x["sector"] for g in sectors.values() for x in g if p.lower() in f"{x['industry']} {x['basic']}".lower()))
     if not hits:
-        raise app.Stop(f"No sector '{pick}'. Type sectors for the list, then a number or a name such as cement or IT.")
+        raise app.Stop(f"No sector '{pick}'. Type sectors for the list, then a number or a name such as cement or IT; or a theme: sectors solar.")
     return hits
 
 
@@ -376,8 +440,37 @@ def show(a) -> None:
         app.out.print()
 
 
+# Kinds of investment that have no list here, or only a part: what there is, said plainly.
+ABOUT = {"loans": "Loans", "loan": "Loans", "corporate fds": "Corporate FDs", "corporate fd": "Corporate FDs", "fd": "Corporate FDs", "fds": "Corporate FDs",
+         "aif": "AIF", "aifs": "AIF", "pms": "PMS", "mld": "MLD", "mlds": "MLD", "commodities": "Commodities", "commodity": "Commodities"}
+
+
+def about(kind: str) -> None:
+    row = next(r for r in KINDS_OF_INVESTMENT if r[0] == kind)
+    app.out.print()
+    app.out.print(Text.assemble((kind, f"bold {app.LIME}"), (f"  {row[2]}", "dim")))
+    if kind == "MLD":
+        with app.connect() as con:
+            found = con.execute("""SELECT ticker, company_name, coupon_pct, maturity FROM companies WHERE instrument_type = 'Bond/NCD'
+                                   AND (company_name ILIKE '%MLD%' OR company_name ILIKE '%market link%') AND coalesce(maturity, '9999') >= ? ORDER BY maturity""",
+                                [str(date.today())]).fetchall()
+        if found:
+            app.emit(app.grid(["Ticker", "Name", "Coupon %", "Matures"], found)[1])
+        else:
+            app.out.print(Text("No listed market-linked debenture that has not matured.", "dim"))
+    elif kind == "Commodities":
+        with app.connect() as con:
+            kind_page(con, "Sovereign gold bonds", dict(KINDS)["Sovereign gold bonds"], live=False)
+        app.out.print(Text("Gold and silver ETFs: sectors etf. Electronic gold receipts: the table gold_receipts (13 Tables).", "dim"))
+    else:
+        app.out.print(Text("Not in delta: there is no public list of these with prices to download.", "dim"))
+
+
 def open_(sectors: dict[str, list[dict]], pick: str) -> None:
     """A sector, several, or one of the kinds that are not shares, by number or name."""
+    if pick.strip().lower() in ABOUT:
+        about(ABOUT[pick.strip().lower()])
+        return
     first, _, rest = pick.strip().partition(" ")
     kinds = [k for k, _ in KINDS]
     names = {k.lower(): k for k in kinds}
@@ -405,6 +498,12 @@ def open_(sectors: dict[str, list[dict]], pick: str) -> None:
     if chosen:
         with app.connect() as con:
             kind_page(con, chosen, dict(KINDS)[chosen])
+        return
+    th = theme([x for g in sectors.values() for x in g], pick)
+    if th:
+        sector(th[0], th[1], theme_of=True)
+        app.out.print(Text("A theme, not an exchange sector: companies whose names say " + ", ".join(THEMES[pick.strip().lower()][1])
+                           + (", and a few large ones whose names do not" if THEMES[pick.strip().lower()][2] else "") + ". Check what a company does before you rely on it.", "dim"))
         return
     for name in find(sectors, pick):
         sector(name, sectors[name])

@@ -17,7 +17,7 @@ GUIDE = [
     ("search", "INFY", "open a company by its NSE ticker", "INFY | TCS | M&M", "the same in every menu; 2 asks for it step by step", "everyone"),
     ("search", "500209", "open a company by its BSE code", "500209 | 532540", "", "everyone"),
     ("search", "INE009A01021", "open a company by its ISIN", "INE009A01021", "the ISIN is the same on NSE and BSE", "everyone"),
-    ("search", "SILLVERTON.NS", "a ticker as Yahoo, Google or TradingView write it: .NS, .BO, NSE:, BSE: are understood", "TCS.NS | INFY.BO | NSE:RELIANCE | BSE:500325", "", "everyone"),
+    ("search", "SILLVERTON.NS", "a ticker as other sites write it: .NS, .BO, NSE:, BSE: are understood", "TCS.NS | INFY.BO | NSE:RELIANCE | BSE:500325", "", "everyone"),
     ("search", "tata motors", "open a company by its name or part of it; with several, a numbered list to pick from", "tata motors | state bank | hdfc", "a misspelt name gets look-alike names", "everyone"),
     ("search", "search tata", "list every company, bond, fund ... that has these words", "search tata | search gold --type sgb | search --type etf",
      "types: equity, etf, mf, reit, invit, sgb, gsec, sdl, tbill, bond, warrant, rights and more", "everyone"),

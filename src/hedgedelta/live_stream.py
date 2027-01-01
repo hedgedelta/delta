@@ -61,6 +61,8 @@ def now() -> datetime:
 
 def yahoo_symbols(co: dict) -> dict[str, tuple[str, str]]:
     """{Yahoo's symbol: (ticker, exchange)}. BSE shares are known by their short name, not by their number."""
+    if co.get("yahoo"):  # an index: its own symbol
+        return {co["yahoo"]: (co["ticker"], "NSE")}
     out = {}
     if co.get("nse"):
         out[f"{co['nse']}.NS"] = co["ticker"], "NSE"
@@ -80,7 +82,7 @@ def from_yahoo(m: dict, symbols: dict[str, tuple[str, str]], at: datetime | None
 
 
 class Yahoo(Source):
-    name = "Yahoo Finance"
+    name = "Live feed"
     QUIET = 8  # seconds without a push before asking by itself
 
     def __init__(self, companies, on_tick):
@@ -155,7 +157,7 @@ class Yahoo(Source):
             except Exception as e:  # noqa: BLE001
                 log.info("%s: %s", type(e).__name__, e)
                 wait = min(wait * 2, 60)
-                self.state = f"Yahoo does not answer, next try in {wait} s"
+                self.state = f"the feed does not answer, next try in {wait} s"
 
     def latest(self, yfinance, symbol: str) -> Tick | None:
         t = yfinance.Ticker(symbol)
