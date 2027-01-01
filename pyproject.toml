@@ -7,8 +7,8 @@ name = "hedgedelta"
 version = "0.2.0"
 description = "delta: Indian market data from NSE and BSE in one terminal, with HedgeDelta Research. Your data stays on your computer."
 readme = "README.md"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "LicenseRef-HedgeDelta-Proprietary"
+license-files = ["LICENSE", "TRADEMARKS.md", "THIRD_PARTY_NOTICES.md"]
 requires-python = ">=3.11"
 authors = [{ name = "HedgeDelta" }]
 keywords = ["nse", "bse", "india", "stock market", "terminal", "duckdb", "research"]

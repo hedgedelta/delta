@@ -11,7 +11,7 @@ Indian market data from NSE and BSE, on your own computer, in one menu.</p>
   <a href="https://pypi.org/project/hedgedelta/"><img alt="pip install hedgedelta" src="https://img.shields.io/badge/pip%20install-hedgedelta-c8875a"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-555">
-  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-2e7d32">
+  <img alt="Proprietary licence" src="https://img.shields.io/badge/licence-proprietary-b87333">
 </p>
 
 delta downloads Indian market data from the public NSE and BSE websites onto your own computer, keeps it in one DuckDB database,
@@ -174,6 +174,8 @@ python -m venv .venv && .venv/bin/pip install -e ".[test]"     # on Windows: .ve
 
 ## Licence
 
-The code is under the MIT licence (see LICENSE). The data it downloads is not: it belongs to NSE, BSE and the other sources, under their terms.
+delta is **not open source**. From version 0.2.0 it is under the HedgeDelta Proprietary Licence (see [LICENSE](LICENSE)): you may read the code and run it for your own personal, non-commercial use. You may not copy, share, change, sell or host it, use it in a business, or use it to train AI models, without HedgeDelta's written permission. Versions before 0.2.0 were MIT.
+
+The names and the delta mark are covered in [TRADEMARKS.md](TRADEMARKS.md). Libraries and fonts built into the Research page keep their own licences, and the data delta downloads belongs to NSE, BSE and the other sources, under their terms: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Version 0.2.0.

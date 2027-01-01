@@ -1,24 +1,70 @@
-MIT License
+HedgeDelta Proprietary Licence, version 1.0
 
-Copyright (c) 2026 HedgeDelta
+Copyright (c) 2026-2027 HedgeDelta. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This licence covers delta, HedgeDelta Research and everything else in this repository and in the
+hedgedelta package ("the Software"), from version 0.2.0 on, except the parts named in
+THIRD_PARTY_NOTICES.md, which keep their own licences. The Software is not open source. You may read
+the source code. You may use the Software only as this licence allows.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. What you may do
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+   a. Download and install the Software from HedgeDelta's own channels: github.com/hedgedelta/delta,
+      the hedgedelta package on PyPI and hedgedelta.io.
+   b. Run it on computers you own or control, for your own personal, non-commercial research,
+      study and investing.
+   c. Keep copies only as needed for that use, such as a backup, together with this licence.
 
-The data delta downloads is not covered by this licence: it belongs to its
-sources (NSE, BSE and the others listed by `delta paths`), under their terms.
+2. What you may not do without HedgeDelta's written permission
+
+   a. Copy, publish, share, sell, rent, lend, sublicense or otherwise give the Software or any part of
+      its source code to anyone, in any form, changed or unchanged.
+   b. Change, translate, adapt or build other software from the Software or any part of it, or
+      combine it with other software, except for changes you make only for your own use under 1(b)
+      and never give to anyone.
+   c. Offer the Software, or what it does, as a hosted service, a website, an app or an API for others.
+   d. Use the Software, or any output made with it, in a business, for clients, or to earn money,
+      other than managing your own personal investments.
+   e. Use the Software, its source code or its documentation to build, train, test or improve a
+      product that competes with it, or to train or fine-tune a machine learning or AI model.
+   f. Take the Software apart to get around this licence, remove or hide any notice of copyright,
+      licence or trademark, or get around any limit it sets.
+   g. Use the names HedgeDelta, delta or HedgeDelta Research, or their logos, except to say truthfully
+      that you use the Software (see TRADEMARKS.md).
+
+   Forking this repository on GitHub, where GitHub's terms allow it, gives no right beyond this
+   licence: a fork may not be used, changed or shared except as section 1 allows.
+
+3. Data
+
+   The Software downloads data from NSE, BSE and other sources. That data is not HedgeDelta's and is
+   not licensed to you by this licence: it stays under each source's own terms, which are listed in
+   THIRD_PARTY_NOTICES.md. Many of them allow personal use only.
+
+4. Ownership
+
+   HedgeDelta keeps all rights, title and interest in the Software, including copyright, and all
+   rights not expressly granted here. This licence gives you no ownership.
+
+5. Ending
+
+   This licence ends at once, without notice, if you break any of its terms. When it ends you must
+   stop using the Software and delete every copy you have.
+
+6. No warranty
+
+   The Software is given as is, without any warranty of any kind, express or implied, including
+   fitness for a purpose, accuracy of data, and non-infringement. The Software is for research and
+   study. It is not investment advice, and nothing it shows is a recommendation to buy or sell.
+
+7. No liability
+
+   To the fullest extent the law allows, HedgeDelta is not liable for any loss or damage, of any kind,
+   that comes from using or not being able to use the Software, including trading or investment losses.
+
+8. Earlier versions
+
+   Versions before 0.2.0 were published under the MIT licence. Copies of those versions that people
+   already received stay under that licence. Everything from version 0.2.0 on is under this licence.
+
+For permission beyond this licence, write to HedgeDelta through https://hedgedelta.io.
